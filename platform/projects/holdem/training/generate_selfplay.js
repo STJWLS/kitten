@@ -34,6 +34,93 @@ let samples = 0, handNo = 0;
 
 function jsonLine(obj) { out.write(JSON.stringify(obj) + '\n'); }
 
+function softmaxSample(scores, temperature) {
+  let total = 0; const ex = scores.map((s) => Math.exp(s / temperature));
+  for (const x of ex) total += x;
+  let r = Math.random() * total;
+  for (let i = 0; i < ex.length; i++) { r -= ex[i]; if (r <= 0) return i; }
+  return ex.length - 1;
+}
+function mixAction(g, seat) {
+  const p = g.players[seat];
+  const toCall = Math.max(0, g.currentBet - p.bet);
+  const board = g.board || [];
+  const s = board.length >= 3 ? HoldemAI.postflopStrength(p.hole, board) : HoldemAI.preflopStrength(p.hole);
+  const diff = p.difficulty || 'medium';
+  const base = { easy: 0.8, medium: 0.6, hard: 0.45, hell: 0.35 }[diff] || 0.6;
+  const aggression = 0.45 + Math.random() * 1.5;
+  const looseness = base * (0.7 + Math.random() * 1.2);
+  const bluff = 0.03 + Math.random() * 0.12;
+  const canRaise = g.maxRaiseTo(seat) > g.currentBet && g.maxRaiseTo(seat) >= g.minRaiseTo();
+  if (toCall > 0) {
+    const scores = [
+      0.5 - s * 2.2 + looseness,           // fold
+      0.2 + s * 1.4 + (1 - looseness),     // call
+      canRaise ? -0.8 + s * 2.8 * aggression + bluff : -9, // raise
+    ];
+    let idx = softmaxSample(scores, 0.7 + Math.random() * 0.4);
+    if (Math.random() < 0.08) idx = Math.floor(Math.random() * (canRaise ? 3 : 2));
+    if (idx === 0) return { type: 'fold' };
+    if (idx === 1) return { type: 'call' };
+  } else {
+    const scores = [
+      0.9 - s * 1.6 + looseness,           // check
+      canRaise ? -0.7 + s * 2.5 * aggression + bluff : -9, // bet
+    ];
+    let idx = softmaxSample(scores, 0.8 + Math.random() * 0.4);
+    if (Math.random() < 0.08) idx = Math.floor(Math.random() * (canRaise ? 2 : 1));
+    if (idx === 0) return { type: 'check' };
+  }
+  // 从多种尺度中抽样，而不是永远 min raise
+  const sizes = [0.25, 0.5, 0.75, 1.0, 1.5, 3.0];
+  const frac = sizes[Math.floor(Math.random() * sizes.length)];
+  const pot = g.pot + g.players.reduce((sum, q) => sum + q.bet, 0);
+  let target = g.currentBet + Math.max(g.minRaise, Math.round(pot * frac / 10) * 10);
+  target = Math.min(g.maxRaiseTo(seat), Math.max(g.minRaiseTo(), target));
+  return { type: 'raise', amount: target };
+}
+function policyDistribution(g, seat) {
+  const p = g.players[seat];
+  const toCall = Math.max(0, g.currentBet - p.bet);
+  const board = g.board || [];
+  const s = board.length >= 3 ? HoldemAI.postflopStrength(p.hole, board) : HoldemAI.preflopStrength(p.hole);
+  const diff = p.difficulty || 'medium';
+  const base = { easy: 0.8, medium: 0.6, hard: 0.45, hell: 0.35 }[diff] || 0.6;
+  const aggression = { easy: 0.8, medium: 1.0, hard: 1.15, hell: 1.3 }[diff] || 1.0;
+  const canRaise = g.maxRaiseTo(seat) > g.currentBet && g.maxRaiseTo(seat) >= g.minRaiseTo();
+  const scores = [];
+  const actions = [];
+  if (toCall > 0) {
+    actions.push({ type: 'fold' }); scores.push(0.5 - s * 2.2 + base);
+    actions.push({ type: 'call' }); scores.push(0.2 + s * 1.4 + (1 - base));
+    if (canRaise) { actions.push({ type: 'raise' }); scores.push(-0.8 + s * 2.8 * aggression + 0.05); }
+  } else {
+    actions.push({ type: 'check' }); scores.push(0.9 - s * 1.6 + base);
+    if (canRaise) { actions.push({ type: 'raise' }); scores.push(-0.7 + s * 2.5 * aggression + 0.05); }
+  }
+  const ex = scores.map((x) => Math.exp(x / 0.65));
+  const sum = ex.reduce((a, b) => a + b, 0);
+  const probs = ex.map((x) => x / sum);
+  // 每种 raise 的概率再按尺度分布拆分
+  const out = [];
+  for (let i = 0; i < actions.length; i++) {
+    if (actions[i].type !== 'raise') { out.push({ action: actions[i], p: probs[i] }); continue; }
+    const sizes = [0.35, 0.6, 1.0, 1.5];
+    const sw = [0.3, 0.35, 0.25, 0.10];
+    for (let k = 0; k < sizes.length; k++) {
+      const pot = g.pot + g.players.reduce((sum, q) => sum + q.bet, 0);
+      let target = g.currentBet + Math.max(g.minRaise, Math.round(pot * sizes[k] / 10) * 10);
+      target = Math.min(g.maxRaiseTo(seat), Math.max(g.minRaiseTo(), target));
+      out.push({ action: { type: 'raise', amount: target }, p: probs[i] * sw[k] });
+    }
+  }
+  return out;
+}
+function sampleFromDistribution(dist) {
+  let r = Math.random();
+  for (const item of dist) { r -= item.p; if (r <= 0) return item.action; }
+  return dist[dist.length - 1].action;
+}
 function heuristicAction(g, seat) {
   const p = g.players[seat];
   const toCall = Math.max(0, g.currentBet - p.bet);
@@ -70,8 +157,42 @@ for (let h = 0; h < hands; h++) {
     const actor = g.actor;
     if (actor < 0) break;
     const view = g.aiView(actor);
+    if (policyMode === 'full') {
+      const dist = policyDistribution(g, actor);
+      const activeObservers = g.players.filter((p) => p.seat !== actor && !p.folded);
+      for (const obs of activeObservers) {
+        const ov = g.aiView(obs.seat);
+        for (const item of dist) {
+          const synthetic = {
+            seat: actor, type: item.action.type, amount: item.action.amount || 0,
+            street: g.street, boardLength: g.board.length,
+            potBefore: g.pot + g.players.reduce((s, p) => s + p.bet, 0),
+            toCallBefore: Math.max(0, g.currentBet - g.players[actor].bet),
+            raisesBefore: view.raisesThisStreet,
+          };
+          const targetHistory = ov.history.filter((a) => a.seat === actor).concat([synthetic]);
+          jsonLine({
+            version: 1, gameId: g.gameId, handNo, playerCount: n,
+            observerSeat: obs.seat, targetSeat: actor,
+            observerDifficulty: ov.difficulty, targetDifficulty: g.players[actor].difficulty,
+            betRule: g.betRule, sb: g.sb, bb: g.bb, street: ov.street,
+            board: ov.board.map((c) => ({ r: c.r, s: c.s })),
+            observerHole: ov.hole.map((c) => ({ r: c.r, s: c.s })),
+            targetHole: g.players[actor].hole.map((c) => ({ r: c.r, s: c.s })),
+            pot: ov.pot, currentBet: ov.currentBet, toCall: ov.toCall,
+            raisesThisStreet: ov.raisesThisStreet, dealer: ov.dealer,
+            observer: { seat: ov.seat, stack: ov.stack, bet: ov.bet },
+            target: { seat: actor, stack: g.players[actor].stack, bet: g.players[actor].bet, lastAction: g.players[actor].lastAction || "" },
+            players: ov.players.map((p) => ({ seat: p.seat, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn, lastAction: p.lastAction || "" })),
+            history: ov.history, targetHistory,
+            sampleWeight: item.p,
+          });
+          samples++;
+        }
+      }
+    }
     const activeTargets = g.players.filter((p) => p.seat !== actor && !p.folded);
-    for (const target of activeTargets) {
+    if (policyMode !== 'full') for (const target of activeTargets) {
       const targetHistory = view.history.filter((a) => a.seat === target.seat);
       jsonLine({
         version: 1,
@@ -101,7 +222,13 @@ for (let h = 0; h < hands; h++) {
       });
       samples++;
     }
-    const action = policyMode === 'heuristic' ? heuristicAction(g, actor) : HoldemAI.decide(view);
+    const action = policyMode === 'full'
+      ? sampleFromDistribution(policyDistribution(g, actor))
+      : policyMode === 'heuristic'
+        ? heuristicAction(g, actor)
+        : policyMode === 'mix'
+          ? mixAction(g, actor)
+          : HoldemAI.decide(view);
     if (!g.act(action)) {
       const p = g.players[actor];
       const toCall = Math.max(0, g.currentBet - p.bet);

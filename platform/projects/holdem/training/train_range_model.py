@@ -133,8 +133,9 @@ class RowDataset(Dataset):
         self.x = torch.tensor([featurize(r) for r in rows], dtype=torch.float32)
         fn = rank_pair_idx if label_mode == "rankpair" else combo_idx
         self.y = torch.tensor([fn(r["targetHole"]) for r in rows], dtype=torch.long)
+        self.w = torch.tensor([float(r.get("sampleWeight", 1.0)) for r in rows], dtype=torch.float32)
     def __len__(self): return len(self.rows)
-    def __getitem__(self, i): return self.x[i], self.y[i]
+    def __getitem__(self, i): return self.x[i], self.y[i], self.w[i]
 
 class RangeNet(nn.Module):
     def __init__(self, input_dim, hidden=256, out_dim=COMBO_COUNT):
@@ -190,19 +191,21 @@ def main():
     best = 99.0
     for epoch in range(1, args.epochs + 1):
         model.train(); total = 0.0; n = 0
-        for x, y in train_loader:
-            x, y = x.to(device), y.to(device)
+        for x, y, w in train_loader:
+            x, y, w = x.to(device), y.to(device), w.to(device)
             opt.zero_grad()
             out = model(x)
-            loss = loss_fn(out, y)
+            raw = torch.nn.functional.cross_entropy(out, y, reduction="none", label_smoothing=0.02)
+            loss = (raw * w).sum() / w.sum().clamp_min(1e-6)
             loss.backward(); opt.step()
             total += loss.item() * len(y); n += len(y)
         model.eval(); vt = 0.0; vn = 0; top1 = 0; top5 = 0
         with torch.no_grad():
-            for x, y in val_loader:
-                x, y = x.to(device), y.to(device)
+            for x, y, w in val_loader:
+                x, y, w = x.to(device), y.to(device), w.to(device)
                 out = model(x)
-                vt += loss_fn(out, y).item() * len(y); vn += len(y)
+                raw = torch.nn.functional.cross_entropy(out, y, reduction="none", label_smoothing=0.02)
+                vt += ((raw * w).sum() / w.sum().clamp_min(1e-6)).item() * len(y); vn += len(y)
                 top = out.topk(5, dim=1).indices
                 top1 += (top[:, 0] == y).sum().item()
                 top5 += (top == y[:, None]).any(dim=1).sum().item()
