@@ -77,6 +77,53 @@
     for (const item of r) { const s = state(game, hero, opp, item.hole); ev += item.weight * heroNode(s, action); }
     return ev;
   }
+  function solveTurn(game, hero, opp, opts) {
+    // Enumerate opponent hand x river card; turn betting with river showdown.
+    const known = new Set(game.players[hero].hole.concat(game.board || []).map(ck));
+    const deck = Holdem.makeDeck().filter(c => !known.has(ck(c)));
+    const th = threshold(game, opp);
+    const worlds = [];
+    for (let i = 0; i < deck.length; i++) for (let j = i + 1; j < deck.length; j++) {
+      const hole = [deck[i], deck[j]];
+      if (window.HoldemAI && HoldemAI.preflopStrength(hole) < th) continue;
+      const rest = deck.filter((_, k) => k !== i && k !== j);
+      for (const river of rest) {
+        const g2 = JSON.parse(JSON.stringify(game));
+        g2.board = game.board.concat([river]);
+        worlds.push({ game: g2, hole, weight: 1 / (rest.length || 1) });
+      }
+    }
+    if (!worlds.length) return solve(game, hero, opp, opts);
+    // Normalize weights over opponent hands + rivers.
+    let total = 0; for (const w of worlds) total += w.weight;
+    const actions = heroActions(state(game, hero, opp, worlds[0].hole));
+    const evals = [];
+    for (const act of actions) {
+      let ev = 0;
+      for (const w of worlds) {
+        const s = state(w.game, hero, opp, w.hole);
+        ev += (w.weight / total) * heroNode(s, act);
+      }
+      evals.push({ action: act, ev });
+    }
+    const best = evals.reduce((a, b) => b.ev > a.ev ? b : a, evals[0]);
+    return { action: best.action, ev: best.ev, evals, worlds: worlds.length };
+  }
+  function actionEVTurn(game, hero, opp, action) {
+    const known = new Set(game.players[hero].hole.concat(game.board || []).map(ck));
+    const deck = Holdem.makeDeck().filter(c => !known.has(ck(c)));
+    const th = threshold(game, opp); let total = 0, ev = 0;
+    for (let i = 0; i < deck.length; i++) for (let j = i + 1; j < deck.length; j++) {
+      const hole = [deck[i], deck[j]];
+      if (window.HoldemAI && HoldemAI.preflopStrength(hole) < th) continue;
+      const rest = deck.filter((_, k) => k !== i && k !== j);
+      for (const river of rest) {
+        const g2 = JSON.parse(JSON.stringify(game)); g2.board = game.board.concat([river]);
+        const s = state(g2, hero, opp, hole); ev += heroNode(s, action); total++;
+      }
+    }
+    return total ? ev / total : 0;
+  }
   function solve(game,hero,opp,opts){
     const r=range(game,hero,opp); const s0=state(game,hero,opp,r[0].hole);
     const acts=heroActions(s0); const evals=[];
@@ -84,5 +131,5 @@
     const best=evals.reduce((a,b)=>b.ev>a.ev?b:a,evals[0]);
     return {action:best.action,ev:best.ev,evals,rangeSize:r.length};
   }
-  window.HoldemExpectation={solve,actionEV,range,strength};
+  window.HoldemExpectation={solve,actionEV,solveTurn,actionEVTurn,range,strength};
 })();

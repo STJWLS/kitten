@@ -517,3 +517,30 @@ flop 1,070,190 worlds     GPU 1.623s   CPU 2.185s
 GPU 只有在足够大的 flop 批量上才优于 CPU；river/turn 的小批量被 kernel 启动和索引开销主导。
 
 全 flop 22,100 个公共牌面，按单 flop 约 2.8s（生成+GPU 评估）估算，完整预计算约 17 小时，且还不含 Hero 范围、下注树和多方动作。
+
+## 三种决策策略的模型性能对比
+
+新增 `training/bench_three_strategies.js`：
+
+- 全采样：所有街道使用 CFR 采样搜索；
+- river 期望：river 使用精确范围期望，之前街道采样；
+- turn+river 期望：turn 使用范围期望（枚举 river runout），river 使用精确期望，更早街道采样。
+
+当前原型结果（test worlds 上评估动作 EV，单位 BB/决策）：
+
+```text
+turn 状态（n=2）
+full sampling      9.344
+turn+river exp     8.094
+
+river 状态（n=20）
+full sampling      4.970
+river exp          4.267
+```
+
+结论：当前期望模型没有超过全采样；主要原因是：
+- turn 期望忽略 river 下注树；
+- 对手行动策略与评估策略不一致；
+- 样本较小。
+
+后续需要完整 turn+river 下注树与统一对手模型后再比较。

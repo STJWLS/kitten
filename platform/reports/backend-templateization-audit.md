@@ -1550,3 +1550,13 @@ smoke_test.py                新增：custom API 健康检查
   - flop 1,070,190: GPU 1.623s, CPU 2.185s。
 - GPU 仅在大 flop 批量上占优；小批量被 kernel/索引开销主导。
 - 全 flop 22,100 个公共牌面估算约 17 小时，不含范围/下注树。
+
+## 91. 三种策略模型性能对比
+
+- 全采样：CFR 所有街道；
+- river 期望：river 精确范围期望，之前采样；
+- turn+river 期望：turn 枚举 river runout，river 精确期望。
+- 当前原型 test-world 动作 EV：
+  - turn n=2：full 9.344，turn+river 8.094；
+  - river n=20：full 4.970，river 4.267。
+- 当前结果：全采样最佳；期望模型受 turn 忽略 river 下注树、对手策略不一致和样本小影响。
