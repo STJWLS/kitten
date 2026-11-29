@@ -1501,3 +1501,23 @@ smoke_test.py                新增：custom API 健康检查
 - 单挑 river 自动切换 CFR+；
 - 搜索失败时回退到原 HoldemAI；
 - 实测 6 人桌默认启动、AI 行动正常，无页面错误。
+
+## 88. CFR 全量迁移与 PIMC 删除
+
+- 删除：
+  - web/pimc.js；
+  - web/cfr_river.js；
+  - training/pimc.js；
+  - training/cfr_river.js；
+  - training/bench_pimc*.js。
+- 新增 `web/cfr.js`：
+  - 所有街道 CFR+ 搜索；
+  - 多人底池支持；
+  - Hero 枚举动作、对手采样行动；
+  - 对手手牌按公开行动范围采样。
+- 默认 AI 按难度使用 CFR 搜索：
+  - medium 2 iterations；
+  - hard 4；
+  - hell 6。
+- Value 网络使用 futureUtility 训练，相关系数约 0.14，暂未替代终局价值。
+- 实测浏览器 6 人桌默认启动，AI 行动正常。

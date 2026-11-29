@@ -562,8 +562,7 @@
 <script src="range-model.js"></script>
 <script src="range-model-runtime.js"></script>
 <script src="ai.js"></script>
-<script src="pimc.js"></script>
-<script src="cfr_river.js"></script>
+<script src="cfr.js"></script>
 <script>
 /* UI controller is kept separate from the rules engine and AI policy. */
 (() => {
@@ -1352,17 +1351,17 @@
     if (!p || p.isHuman) return;
     setTimeout(() => {
       if (!game || game.actor !== p.seat || game.street === 'ended') return;
-      // Search budget is part of AI difficulty, not a URL/debug flag.
-      const searchBudget = {
+      // All-street CFR+ search budget is part of AI difficulty.
+      const cfrBudget = {
         easy: null,
-        medium: { sims: 1, cfrIterations: 16 },
-        hard: { sims: 2, cfrIterations: 48 },
-        hell: { sims: 3, cfrIterations: 96 },
+        medium: { iterations: 2 },
+        hard: { iterations: 4 },
+        hell: { iterations: 6 },
       }[p.difficulty];
       let action = null;
-      if (searchBudget && window.HoldemPIMC) {
+      if (cfrBudget && window.HoldemCFRSearch) {
         try {
-          action = HoldemPIMC.search(game, p.seat, searchBudget).action;
+          action = HoldemCFRSearch.solve(game, p.seat, cfrBudget).action;
         } catch (e) {
           action = null;
         }

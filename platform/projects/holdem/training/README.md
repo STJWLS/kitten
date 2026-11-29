@@ -451,3 +451,26 @@ sims1 50.8% → sims4 69.8%
 
 `train_value_model.py` 已用 futureUtility 标签训练，但相关系数约 0.13–0.14；
 当前 CFR/PIMC 的叶节点价值仍主要由终局 rollout 提供，神经网络 value 尚未替换 rollout。
+
+## CFR 全量迁移
+
+PIMC 代码已删除，搜索统一为：
+
+```text
+web/cfr.js
+```
+
+- 支持所有街道、多人底池；
+- Hero 枚举动作并维护 CFR+ regret matching；
+- 对手按公开行动范围采样手牌，并对后续行动采样；
+- 默认 AI 按难度使用不同搜索预算：
+  - easy：不搜索；
+  - medium：CFR iterations=2；
+  - hard：iterations=4；
+  - hell：iterations=6；
+- 搜索失败回退 HoldemAI。
+
+## Value 网络
+
+`training/train_value_model.py` 使用 futureUtility 标签；大样本训练后相关系数约 0.14，
+当前仍不足以替代 CFR 终局 rollout 价值，继续作为离线实验。
