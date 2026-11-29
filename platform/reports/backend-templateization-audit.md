@@ -1415,3 +1415,22 @@ smoke_test.py                新增：custom API 健康检查
   - action acc 约 59.0%；
   - size acc 约 43.5%。
 - 结论：牌力显式特征和域微调有效，但 target-domain size 仍低；策略分布偏移仍是主要瓶颈。
+
+## 83. Policy 数据增强与训练策略实验
+
+- 新增 `training/train_policy_aug.py`：
+  - 花色置换增强，标签不变；
+  - 先按 gameId 分训练/验证，仅增强训练集；
+  - 保持原 MLP 结构。
+- current-AI policy 数据：
+  - 原始 6,707；
+  - 训练原始 5,317，12 倍增强后 69,121；
+  - 验证原始 1,390。
+- 验证结果：
+  - action acc 56.98%；
+  - macro F1 0.5516；
+  - size acc 46.8%。
+- 对照 heuristic→AI 域微调：
+  - action 59.1%；
+  - size 39.9%。
+- 结论：增强提升尺度泛化，动作仍以域微调模型更好；候选方案是动作/尺度分别选择或集成。
