@@ -18,6 +18,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 const hands = Number(args.hands || 200);
 const outPath = args.out || path.join(__dirname, 'data', 'selfplay.jsonl');
 const policyOutPath = args['policy-out'] || '';
+const valueOutPath = args['value-out'] || '';
 const policyOnly = !!args['policy-only'];
 const fast = args.fast !== 'false';
 const policyMode = args.policy || 'ai';
@@ -36,6 +37,7 @@ if (fast) {
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 const out = fs.createWriteStream(outPath, { flags: 'w' });
 const policyOut = policyOutPath ? fs.createWriteStream(policyOutPath, { flags: 'w' }) : null;
+const valueOut = valueOutPath ? fs.createWriteStream(valueOutPath, { flags: 'w' }) : null;
 const DIFFS = ['easy', 'medium', 'hard', 'hell'];
 const RULES = ['nolimit', 'potlimit', 'fixedlimit'];
 let samples = 0, handNo = 0;
@@ -161,7 +163,9 @@ for (let h = 0; h < hands; h++) {
   // 这本身就是全 AI 自对弈：把 0 号位也当作 AI 难度，而不是人类默认值。
   g.players[0].difficulty = diffMap[0];
   handNo++;
+  const handStartStacks = g.players.map((p) => p.stack);
   g.start();
+  const valueRows = [];
   let guard = 0;
   while (!g._lastHandResult && guard++ < 300) {
     const actor = g.actor;
@@ -257,6 +261,28 @@ for (let h = 0; h < hands; h++) {
         players: view.players,
         action: actual.type, actionAmount: actual.amount || 0,
       }) + '\n');
+    }
+    if (valueOut && actual) {
+      valueRows.push({
+        version: 1, gameId: g.gameId, handNo, playerCount: n,
+        observerSeat: actor, observerDifficulty: view.difficulty,
+        street: view.street, board: view.board, history: view.history,
+        observerHole: view.hole, observer: { seat: actor, stack: view.stack, bet: view.bet },
+        pot: view.pot, currentBet: view.currentBet, toCall: view.toCall,
+        raisesThisStreet: view.raisesThisStreet, dealer: view.dealer,
+        players: view.players,
+        action: actual.type, actionAmount: actual.amount || 0,
+        handStartStack: handStartStacks[actor],
+      });
+    }
+  }
+  if (valueOut) {
+    for (const row of valueRows) {
+      const p = g.players[row.observerSeat];
+      row.utility = (p.stack - row.handStartStack) / Math.max(1, g.bb);
+      row.finalStack = p.stack;
+      row.resultWinners = g._lastHandResult ? g._lastHandResult.winners : [];
+      valueOut.write(JSON.stringify(row) + '\n');
     }
   }
 }

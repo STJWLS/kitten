@@ -371,3 +371,48 @@ size   39.9% → 71.76%
 ```
 
 说明数据覆盖比结构更关键。
+
+## PIMC 搜索原型（推演）
+
+新增：
+
+```text
+web/pimc.js
+training/pimc.js
+training/bench_pimc.js
+training/bench_pimc_depth.js
+training/bench_pimc_decisions.js
+```
+
+搜索流程：
+
+1. 克隆当前牌局；
+2. 保留 Hero 手牌/公共牌；
+3. 按公开行动范围采样对手手牌，不读取真实对手牌；
+4. 枚举候选动作；
+5. 候选动作后使用启发式 rollout 到终局；
+6. 用公共随机数在相同采样世界上比较所有候选；
+7. 选择平均筹码 EV 最高的动作；
+8. `sims` 控制搜索深度，`temperature` 控制根节点采样，二者独立。
+
+保护措施：候选加注限制为最小加注和半池，去掉 pot/all-in 以降低 PIMC 方差。
+
+结果：
+
+```text
+决策级对比：98 个决策
+PIMC vs heuristic: +1.56bb/决策，69.4% 决策更优
+
+完整手牌：80 手
+heuristic: +1.00bb/手
+PIMC sims=4: +6.86bb/手
+PIMC sims=8: +3.92bb/手
+
+搜索深度：
+sims=1 → 50.9% 决策胜率
+sims=8 → 57.9% 决策胜率
+```
+
+## Value 模型
+
+`training/train_value_model.py` 用终局筹码变化训练了价值网络；当前未来收益标签相关系数约 0.14，作为叶节点价值还不够可靠，因此 PIMC 原型主要使用终局 rollout 作为价值估计。
