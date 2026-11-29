@@ -256,3 +256,14 @@ baseline accuracy 0.814
 ```
 
 说明模型高度依赖底池/筹码/跟注等上下文，行动序列只做了压缩聚合，尚未充分利用顺序信息。
+
+## Policy 域适应最终结果
+
+- 完整微调（从 heuristic policy 模型出发，在 current-AI policy 上）：
+  - action accuracy 57.7%；
+  - raise size accuracy 39.5%。
+- 仅微调 head（冻结 trunk）：
+  - action accuracy 56.8%。
+- 多域联合训练：
+  - heuristic 79.8%，AI 48.5%。
+- 结论：目标域数据量仍是主要瓶颈；少量 current-AI 数据无法同时恢复动作和尺度。

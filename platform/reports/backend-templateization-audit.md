@@ -1391,3 +1391,14 @@ smoke_test.py                新增：custom API 健康检查
   - target stats 0.038；
   - action sequence 0.030。
 - 结论：模型对上下文依赖很强，行动序列信息利用不足；策略分布偏移仍是主要泛化瓶颈。
+
+## 81. Policy 域适应最终结果
+
+- 从 heuristic policy 模型微调 current-AI policy：
+  - action accuracy 57.7%；
+  - raise size accuracy 39.5%。
+- 仅微调 policy heads：
+  - action accuracy 56.8%。
+- 多域联合训练：
+  - heuristic 79.8%，AI 48.5%。
+- 结论：域适应可以小幅提升动作准确率，但目标域数据不足导致加注尺度仍低；当前 policy 模型不部署，继续作为实验模型。
