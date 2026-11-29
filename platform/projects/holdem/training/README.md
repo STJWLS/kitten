@@ -267,3 +267,29 @@ baseline accuracy 0.814
 - 多域联合训练：
   - heuristic 79.8%，AI 48.5%。
 - 结论：目标域数据量仍是主要瓶颈；少量 current-AI 数据无法同时恢复动作和尺度。
+
+## 决策模型第三轮优化
+
+新增特征：
+
+```text
+显式手牌强度 strength
+strength²
+是否对子
+是否同花
+```
+
+并在当前 AI policy 数据上做域微调。
+
+结果：
+
+- heuristic 验证：
+  - best action acc 84.97%
+  - macro F1 0.766
+  - size acc 90.4%
+- current-AI 域微调：
+  - action acc 约 59.0%
+  - macro F1 0.50
+  - size acc 约 43.5%
+
+说明牌力显式特征提升了 in-domain 拟合和当前 AI 域动作模仿，但加注尺度仍受目标域数据限制。

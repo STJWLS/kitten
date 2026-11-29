@@ -1402,3 +1402,16 @@ smoke_test.py                新增：custom API 健康检查
 - 多域联合训练：
   - heuristic 79.8%，AI 48.5%。
 - 结论：域适应可以小幅提升动作准确率，但目标域数据不足导致加注尺度仍低；当前 policy 模型不部署，继续作为实验模型。
+
+## 82. 决策模型第三轮优化
+
+- 新增显式牌力特征：strength、strength²、对子、同花；
+- 训练脚本改为保存最佳验证 checkpoint；
+- heuristic policy：
+  - best action acc 84.97%；
+  - macro F1 0.766；
+  - size acc 90.4%。
+- 从 heuristic 模型微调 current-AI policy：
+  - action acc 约 59.0%；
+  - size acc 约 43.5%。
+- 结论：牌力显式特征和域微调有效，但 target-domain size 仍低；策略分布偏移仍是主要瓶颈。

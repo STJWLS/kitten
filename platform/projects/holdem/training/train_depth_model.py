@@ -24,6 +24,32 @@ ACTIONS = ["fold", "check", "call", "raise"]
 ACTION_INDEX = {a: i for i, a in enumerate(ACTIONS)}
 MAX_DEPTH = 4
 
+def _py_hand_strength(hole, board):
+    if not hole or len(hole) != 2: return 0.0
+    rv = {"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"J":11,"Q":12,"K":13,"A":14}
+    vals = [rv.get(c.get("r"), 0) for c in hole]
+    hi, lo = max(vals), min(vals)
+    pair = hi == lo
+    suited = hole[0].get("s") == hole[1].get("s")
+    s = (hi + lo) / 28 * 0.55
+    if pair: s += 0.40
+    elif suited: s += 0.08
+    gap = hi - lo
+    if gap <= 1: s += 0.06
+    elif gap <= 2: s += 0.03
+    # 简易翻后强度：以最多同点数/同花数量给一点额外权重
+    cards = list(hole) + list(board or [])
+    by_rank = {}
+    by_suit = {}
+    for c in cards:
+        by_rank[c.get("r")] = by_rank.get(c.get("r"), 0) + 1
+        by_suit[c.get("s")] = by_suit.get(c.get("s"), 0) + 1
+    if board and len(board) >= 3:
+        maxrank = max(by_rank.values()) if by_rank else 1
+        maxsuit = max(by_suit.values()) if by_suit else 1
+        s += 0.12 * maxrank + 0.08 * maxsuit
+    return max(0.0, min(1.0, s))
+
 def policy_featurize(row):
     # 用同一套公开特征；目标是观察者自己，仅用于 policy head。
     r = dict(row)
@@ -32,7 +58,16 @@ def policy_featurize(row):
     r["targetHistory"] = [a for a in row.get("history", []) if a.get("seat") == row["observerSeat"]]
     r["targetDifficulty"] = row.get("observerDifficulty", "")
     r["target"] = row.get("observer", {})
-    return featurize(r)
+    out = featurize(r)
+    # 显式牌力/牌型特征：降低从 one-hot 中隐式学习强度的难度
+    hole = row.get("observerHole", [])
+    board = row.get("board", [])
+    strength = _py_hand_strength(hole, board)
+    out.append(strength)
+    out.append(strength * strength)
+    out.append(1.0 if hole and hole[0].get("r") == hole[1].get("r") else 0.0)
+    out.append(1.0 if hole and hole[0].get("s") == hole[1].get("s") else 0.0)
+    return out
 
 class BeliefDataset(Dataset):
     def __init__(self, rows):

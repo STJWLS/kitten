@@ -98,7 +98,7 @@ def main():
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=2e-4)
     ce = nn.CrossEntropyLoss(weight=weights.to(device), label_smoothing=0.03)
     ce_size = nn.CrossEntropyLoss()
-    best = 99
+    best = -1.0
     for epoch in range(1, a.epochs + 1):
         model.train(); tot = n = 0
         for x, y, s, m in dl:
@@ -133,7 +133,8 @@ def main():
                     nll += nn.functional.cross_entropy(la / T, y, reduction="sum").item(); nn_ += len(y)
             tm[T] = nll / max(1, nn_)
         print(f"epoch {epoch} loss {tot/max(1,n):.4f} acc {acc:.4f} macroF1 {f1:.4f} size_acc {size_correct/max(1,size_n):.4f} T-NLL {tm}", flush=True)
-        if acc >= 0:
+        if acc > best:
+            best = acc
             torch.save({"state_dict": model.state_dict(), "input_dim": ds.x.shape[1], "hidden": a.hidden}, os.path.join(a.out, "policy_model.pt"))
             json.dump({"action_acc": acc, "macro_f1": f1, "size_acc": size_correct / max(1, size_n), "temperature_nll": tm, "counts": counts}, open(os.path.join(a.out, "policy_metrics.json"), "w"), indent=2)
     print("saved", os.path.join(a.out, "policy_model.pt"))
