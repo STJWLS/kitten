@@ -424,10 +424,13 @@ sims=8 → 57.9% 决策胜率
   - river 单挑时调用 CFR+；
   - 更早街道使用 range-conditioned PIMC；
   - 候选加注限制 min/半池。
-- 正式对局入口：
-  - 在 URL 加 `?search=1`；
-  - AI 会使用 `HoldemPIMC.search` 决策；
-  - 默认模式不受影响。
+- 正式对局默认接入：
+  - 搜索预算由 AI 难度直接决定，不再使用 URL 开关；
+  - 简单：不搜索；
+  - 中等：PIMC sims=1，river CFR 16 次；
+  - 困难：PIMC sims=2，river CFR 48 次；
+  - 地狱：PIMC sims=3，river CFR 96 次；
+  - 多人底池自动使用 range-conditioned PIMC，单挑 river 使用 CFR。
 
 验证：
 

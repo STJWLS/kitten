@@ -1488,3 +1488,16 @@ smoke_test.py                新增：custom API 健康检查
   - 决策级：+1.62bb/决策，67.6% 优于基线；
   - 深度：sims1 50.8% → sims4 69.8%。
 - value 网络 futureUtility 相关性约 0.14，仍由 rollout 提供价值。
+
+## 87. 搜索 AI 默认接入与难度分层
+
+- 移除 `?search=1` URL 开关；
+- 所有 AI 默认按难度使用搜索：
+  - easy：不搜索，使用行为策略；
+  - medium：PIMC sims=1，river CFR 16；
+  - hard：PIMC sims=2，river CFR 48；
+  - hell：PIMC sims=3，river CFR 96。
+- 多人底池自动使用 range-conditioned PIMC；
+- 单挑 river 自动切换 CFR+；
+- 搜索失败时回退到原 HoldemAI；
+- 实测 6 人桌默认启动、AI 行动正常，无页面错误。

@@ -1352,10 +1352,22 @@
     if (!p || p.isHuman) return;
     setTimeout(() => {
       if (!game || game.actor !== p.seat || game.street === 'ended') return;
-      const searchMode = new URLSearchParams(location.search).get("search") === "1";
-      const action = searchMode && window.HoldemPIMC
-        ? HoldemPIMC.search(game, p.seat, { sims: 2, cfrIterations: 80 }).action
-        : HoldemAI.decide(game.aiView(p.seat));
+      // Search budget is part of AI difficulty, not a URL/debug flag.
+      const searchBudget = {
+        easy: null,
+        medium: { sims: 1, cfrIterations: 16 },
+        hard: { sims: 2, cfrIterations: 48 },
+        hell: { sims: 3, cfrIterations: 96 },
+      }[p.difficulty];
+      let action = null;
+      if (searchBudget && window.HoldemPIMC) {
+        try {
+          action = HoldemPIMC.search(game, p.seat, searchBudget).action;
+        } catch (e) {
+          action = null;
+        }
+      }
+      if (!action) action = HoldemAI.decide(game.aiView(p.seat));
       game.act(action);
     }, AI_DELAY + Math.random() * 250);
   }
