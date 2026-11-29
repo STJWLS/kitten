@@ -19,7 +19,7 @@ sd=torch.load(a.model,map_location='cpu'); dim=sd['input_dim']; out=sd['state_di
 model=RangeNet(dim,hidden=a.hidden,out_dim=out); model.load_state_dict(sd['state_dict']); model.eval()
 loss=0; n=0; top1=top5=top10=0; ranks=[]; probs_true=[]
 with torch.no_grad():
- for x,y in dl:
+ for x,y,w in dl:
   logits=model(x); loss+=torch.nn.functional.cross_entropy(logits,y,reduction='sum').item(); n+=len(y)
   order=logits.argsort(dim=1,descending=True)
   pos=(order==y[:,None]).float().argmax(dim=1)
