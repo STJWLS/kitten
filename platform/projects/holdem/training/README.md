@@ -208,3 +208,21 @@ raise size acc   35.9%
 ```
 
 说明存在明显的策略分布偏移；要用于当前 AI，必须用当前 AI 的 policy 数据重训或做域适配。
+
+## Policy 泛化实验
+
+- heuristic 验证：action acc 81.4%，macro F1 0.7175，size acc 90.9%；
+- 当前 AI policy 数据验证：action acc 54.0%，macro F1 0.517，size acc 35.9%；
+- 仅用当前 AI 数据训练：action acc 56.0%，size acc 62.4%（但数据仅 6.7k）；
+- 从 heuristic 模型微调当前 AI 数据：action acc 57.7%，size acc 39.5%。
+
+说明：策略分布偏移是主要瓶颈，少量目标域数据不足以同时恢复动作和加注尺度。
+
+## 提升泛化的路线
+
+1. 用当前 AI/四难度全 AI 生成大量 policy-only 数据；
+2. 多域联合训练，加入 domain/difficulty 条件；
+3. 域对抗或 mixture-of-experts；
+4. 行动历史序列编码器；
+5. 跨域评估：heuristic / AI / easy / hard / hell 分开报告；
+6. 线上轻量微调最后层。

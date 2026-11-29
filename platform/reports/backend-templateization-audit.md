@@ -1359,3 +1359,17 @@ smoke_test.py                新增：custom API 健康检查
   - 用当前 AI 自对弈 policy 数据（6,707 条）评估：
     action accuracy 54.0%，size accuracy 35.9%。
 - 结论：独立 policy 模型在 heuristic 分布上明显强于之前共享头的 55%；但直接用于当前 AI 仍有策略分布偏移，需要 AI policy 数据重训/域适配。
+
+## 79. Policy 模型泛化实验
+
+- heuristic policy 模型：
+  - heuristic val：acc 81.4%，macro F1 0.7175，size 90.9%；
+  - AI policy 数据：acc 54.0%，macro F1 0.517，size 35.9%。
+- 仅 AI 数据训练：
+  - acc 56.0%，size 62.4%（仅 6.7k 样本）。
+- heuristic → AI 微调：
+  - acc 57.7%，size 39.5%。
+- 结论：
+  - 动作和加注尺度主要受策略分布偏移影响；
+  - 少量目标域数据不足以恢复全部能力；
+  - 需要大规模目标策略数据、多域训练和跨域评估。
