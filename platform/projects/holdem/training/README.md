@@ -169,3 +169,42 @@ lookahead / MCTS / rollouts
 ```
 
 而不是单纯堆叠 MLP 层。温度只控制动作采样随机性，保持独立。
+
+## 独立 Policy / 决策模型
+
+`training/train_policy_model.py`
+
+输入仍是 493 维公开观测特征；输出：
+
+```text
+action: fold / check / call / raise
+raise size: 5 个下注尺度桶
+```
+
+训练数据：
+
+```text
+heuristic 自对弈 policy-only 数据
+3,000 手
+74,997 条决策样本
+```
+
+验证集结果：
+
+```text
+action accuracy  81.4%
+macro F1         0.7175
+raise size acc   90.9%
+```
+
+温度在采样时单独作用，不进入网络；验证集 NLL 在 T≈0.75 最低。
+
+注意：在同一模型上评估当前 AI 自对弈动作数据时：
+
+```text
+action accuracy  54.0%
+macro F1         0.517
+raise size acc   35.9%
+```
+
+说明存在明显的策略分布偏移；要用于当前 AI，必须用当前 AI 的 policy 数据重训或做域适配。

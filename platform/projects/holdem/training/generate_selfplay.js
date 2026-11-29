@@ -18,6 +18,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 const hands = Number(args.hands || 200);
 const outPath = args.out || path.join(__dirname, 'data', 'selfplay.jsonl');
 const policyOutPath = args['policy-out'] || '';
+const policyOnly = !!args['policy-only'];
 const fast = args.fast !== 'false';
 const policyMode = args.policy || 'ai';
 const fixedDifficulty = args.difficulty || '';
@@ -166,7 +167,7 @@ for (let h = 0; h < hands; h++) {
     const actor = g.actor;
     if (actor < 0) break;
     const view = g.aiView(actor);
-    if (policyMode === 'full') {
+    if (!policyOnly && policyMode === 'full') {
       const dist = policyDistribution(g, actor);
       const activeObservers = g.players.filter((p) => p.seat !== actor && !p.folded);
       for (const obs of activeObservers) {
@@ -201,7 +202,7 @@ for (let h = 0; h < hands; h++) {
       }
     }
     const activeTargets = g.players.filter((p) => p.seat !== actor && !p.folded);
-    if (policyMode !== 'full') for (const target of activeTargets) {
+    if (!policyOnly && policyMode !== 'full') for (const target of activeTargets) {
       const targetHistory = view.history.filter((a) => a.seat === target.seat);
       jsonLine({
         version: 1,

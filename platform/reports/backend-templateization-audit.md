@@ -1339,3 +1339,23 @@ smoke_test.py                新增：custom API 健康检查
   - 仅堆叠 MLP residual 层不能形成有效思考深度；
   - 真正的深度应来自 lookahead/MCTS/递归推理；
   - temperature 与 depth 保持正交，temperature 只控制动作采样。
+
+## 78. 独立 policy / 决策模型
+
+- 新增 `training/train_policy_model.py`：
+  - 独立 policy tower；
+  - action head 4 类；
+  - raise size head 5 桶；
+  - 类别权重、dropout、label smoothing。
+- 数据：
+  - heuristic policy-only 3,000 手 / 74,997 条；
+  - 验证 11,306 条。
+- 验证集：
+  - action accuracy 81.4%；
+  - macro F1 0.7175；
+  - raise size accuracy 90.9%；
+  - temperature NLL 在 T≈0.75 最低。
+- 域偏移测试：
+  - 用当前 AI 自对弈 policy 数据（6,707 条）评估：
+    action accuracy 54.0%，size accuracy 35.9%。
+- 结论：独立 policy 模型在 heuristic 分布上明显强于之前共享头的 55%；但直接用于当前 AI 仍有策略分布偏移，需要 AI policy 数据重训/域适配。
