@@ -1,5 +1,5 @@
 global.window=global; global.setTimeout=()=>0;
-require('./engine.js'); require('./ai.js'); require('./pimc.js');
+require('./engine.js'); require('./ai.js'); require('./pimc.js'); require('./cfr_river.js');
 function testEV(base,action,heroSeat,worlds){let t=0,n=0;const start=base.players[heroSeat].stack;for(const w of worlds){const c=HoldemPIMC.cloneGame(w);if(!c.act(action))continue;t+=HoldemPIMC.rollout(c,heroSeat,start);n++;}return n?t/n:0;}
 const depths=[1,2,4,8]; const stats=Object.fromEntries(depths.map(d=>[d,{n:0,diff:0,wins:0}]));
 for(let h=0;h<20;h++){

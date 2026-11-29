@@ -1,5 +1,5 @@
 global.window=global; global.setTimeout=()=>0;
-require('./engine.js'); require('./ai.js'); require('./pimc.js');
+require('./engine.js'); require('./ai.js'); require('./pimc.js'); require('./cfr_river.js');
 function testEV(base, action, heroSeat, testWorlds){
  let total=0,n=0; const start=base.players[heroSeat].stack;
  for(const w of testWorlds){ const c=HoldemPIMC.cloneGame(w); if(!c.act(action)) continue; total+=HoldemPIMC.rollout(c,heroSeat,start); n++; }

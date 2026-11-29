@@ -1472,3 +1472,19 @@ smoke_test.py                新增：custom API 健康检查
   - sims1 胜率 50.9%；
   - sims8 胜率 57.9%。
 - 价值网络已训练，但未来收益相关性约 0.14，暂不替代 rollout 价值。
+
+## 86. CFR + 正式游戏搜索模式
+
+- 新增 `web/cfr_river.js`：heads-up river CFR+ 原型；
+- `web/pimc.js`：
+  - river 单挑时调用 CFR；
+  - 其他街道使用 range-conditioned PIMC；
+  - 加注候选限制 min/半池。
+- 正式对局：
+  - URL `?search=1` 启用搜索 AI；
+  - 默认 AI 不受影响。
+- 验证：
+  - 80 手：heuristic +0.19bb，PIMC4 +1.87bb，PIMC8 +3.04bb；
+  - 决策级：+1.62bb/决策，67.6% 优于基线；
+  - 深度：sims1 50.8% → sims4 69.8%。
+- value 网络 futureUtility 相关性约 0.14，仍由 rollout 提供价值。

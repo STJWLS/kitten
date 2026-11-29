@@ -2,7 +2,7 @@ global.window = global;
 global.setTimeout = () => 0;
 require('./engine.js');
 require('./ai.js');
-require('./pimc.js');
+require('./pimc.js'); require('./cfr_river.js');
 function play(useSearch, sims, hands) {
   let total = 0;
   for (let h = 0; h < hands; h++) {

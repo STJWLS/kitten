@@ -416,3 +416,35 @@ sims=8 → 57.9% 决策胜率
 ## Value 模型
 
 `training/train_value_model.py` 用终局筹码变化训练了价值网络；当前未来收益标签相关系数约 0.14，作为叶节点价值还不够可靠，因此 PIMC 原型主要使用终局 rollout 作为价值估计。
+
+## CFR + 正式对局搜索模式
+
+- `web/cfr_river.js`：heads-up river CFR+ 子博弈原型；
+- `web/pimc.js`：
+  - river 单挑时调用 CFR+；
+  - 更早街道使用 range-conditioned PIMC；
+  - 候选加注限制 min/半池。
+- 正式对局入口：
+  - 在 URL 加 `?search=1`；
+  - AI 会使用 `HoldemPIMC.search` 决策；
+  - 默认模式不受影响。
+
+验证：
+
+```text
+river CFR 接入后完整对局 80 手：
+heuristic +0.19bb/手
+PIMC sims4 +1.87bb/手
+PIMC sims8 +3.04bb/手
+
+决策级：
++1.62bb/决策，67.6% 决策优于基线
+
+深度：
+sims1 50.8% → sims4 69.8%
+```
+
+## 价值模型现状
+
+`train_value_model.py` 已用 futureUtility 标签训练，但相关系数约 0.13–0.14；
+当前 CFR/PIMC 的叶节点价值仍主要由终局 rollout 提供，神经网络 value 尚未替换 rollout。

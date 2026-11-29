@@ -562,6 +562,8 @@
 <script src="range-model.js"></script>
 <script src="range-model-runtime.js"></script>
 <script src="ai.js"></script>
+<script src="pimc.js"></script>
+<script src="cfr_river.js"></script>
 <script>
 /* UI controller is kept separate from the rules engine and AI policy. */
 (() => {
@@ -1350,7 +1352,10 @@
     if (!p || p.isHuman) return;
     setTimeout(() => {
       if (!game || game.actor !== p.seat || game.street === 'ended') return;
-      const action = HoldemAI.decide(game.aiView(p.seat));
+      const searchMode = new URLSearchParams(location.search).get("search") === "1";
+      const action = searchMode && window.HoldemPIMC
+        ? HoldemPIMC.search(game, p.seat, { sims: 2, cfrIterations: 80 }).action
+        : HoldemAI.decide(game.aiView(p.seat));
       game.act(action);
     }, AI_DELAY + Math.random() * 250);
   }

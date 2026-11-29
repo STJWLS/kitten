@@ -111,6 +111,14 @@
   }
   function search(game, heroSeat, opts) {
     const o = opts || {}; const sims = Math.max(1, o.sims || 8); const T = o.temperature == null ? 0 : o.temperature;
+    // CFR+ subgame solver at heads-up river; PIMC for earlier streets.
+    if (window.HoldemCFR && game.street === "river" && !o.noCFR) {
+      const active = game.players.filter((p) => !p.folded && p.seat !== heroSeat && !p.allIn);
+      if (active.length === 1) {
+        const r = window.HoldemCFR.solve(game, heroSeat, active[0].seat, { iterations: o.cfrIterations || 300 });
+        return { action: r.action, cfr: r, evals: [], strategy: r.strategy };
+      }
+    }
     const candidates = legalActions(game);
     const startStack = game.players[heroSeat].stack;
     // Common random numbers: every candidate is evaluated on the same sampled worlds.
