@@ -17,6 +17,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const hands = Number(args.hands || 200);
 const outPath = args.out || path.join(__dirname, 'data', 'selfplay.jsonl');
+const policyOutPath = args['policy-out'] || '';
 const fast = args.fast !== 'false';
 const policyMode = args.policy || 'ai';
 const fixedDifficulty = args.difficulty || '';
@@ -33,6 +34,7 @@ if (fast) {
 }
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 const out = fs.createWriteStream(outPath, { flags: 'w' });
+const policyOut = policyOutPath ? fs.createWriteStream(policyOutPath, { flags: 'w' }) : null;
 const DIFFS = ['easy', 'medium', 'hard', 'hell'];
 const RULES = ['nolimit', 'potlimit', 'fixedlimit'];
 let samples = 0, handNo = 0;
@@ -236,10 +238,24 @@ for (let h = 0; h < hands; h++) {
         : policyMode === 'mix'
           ? mixAction(g, actor)
           : HoldemAI.decide(view);
-    if (!g.act(action)) {
+    let actual = action;
+    if (!g.act(actual)) {
       const p = g.players[actor];
       const toCall = Math.max(0, g.currentBet - p.bet);
-      g.act(toCall > 0 ? { type: 'call' } : { type: 'check' });
+      actual = toCall > 0 ? { type: 'call' } : { type: 'check' };
+      g.act(actual);
+    }
+    if (policyOut && actual) {
+      policyOut.write(JSON.stringify({
+        version: 1, gameId: g.gameId, handNo, playerCount: n,
+        observerSeat: actor, observerDifficulty: view.difficulty,
+        street: view.street, board: view.board, history: view.history,
+        observerHole: view.hole, observer: { seat: actor, stack: view.stack, bet: view.bet },
+        pot: view.pot, currentBet: view.currentBet, toCall: view.toCall,
+        raisesThisStreet: view.raisesThisStreet, dealer: view.dealer,
+        players: view.players,
+        action: actual.type, actionAmount: actual.amount || 0,
+      }) + '\n');
     }
   }
 }

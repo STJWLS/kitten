@@ -1319,3 +1319,23 @@ smoke_test.py                新增：custom API 健康检查
 - 对照：heuristic 行为策略数据模型 val loss 4.405、Top-5 9.28%。
 - 结论：单纯扩大全 AI 对抗轨迹并没有自动提升范围推断；高随机性/自对弈偏差会稀释手牌-行动对应关系。当前线上仍保留 heuristic 模型。
 - `eval_range_model.py` 修复了加权 Dataset 的评估解包。
+
+## 77. 深度可控 belief + policy 模型实验
+
+- 新增 `training/train_depth_model.py`：
+  - 共享 embedding；
+  - 4 个 residual refinement blocks；
+  - belief head 91 类；
+  - policy head 4 类；
+  - depth 1–4 使用前 d 个 block；
+  - 深度监督，每个出口都算 loss。
+- 训练数据：
+  - belief：heuristic 258k；
+  - policy：300 手全 AI 自对弈，6,707 条。
+- 结果：
+  - depth 1 最好：belief loss≈4.46，Top-5≈9.5%，policy acc≈55%；
+  - depth 2–4 变差。
+- 结论：
+  - 仅堆叠 MLP residual 层不能形成有效思考深度；
+  - 真正的深度应来自 lookahead/MCTS/递归推理；
+  - temperature 与 depth 保持正交，temperature 只控制动作采样。

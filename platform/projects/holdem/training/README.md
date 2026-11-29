@@ -121,3 +121,51 @@ python training/four_table_selfplay.py --hands=300 --epochs=5
 - 使用当前 `web/range-model.js` 作为先验；
 - 合并四张牌桌的数据训练一个难度条件模型；
 - 默认不覆盖线上模型，确认后加 `--copy`。
+
+## 深度可控模型实验
+
+文件：`training/train_depth_model.py`
+
+设计：
+
+```text
+共享 embedding
+→ 4 个独立 residual refinement blocks
+→ belief head：91 类 rank-pair
+→ policy head：fold / check / call / raise
+```
+
+`depth = 1..4` 表示使用前几个 refinement block。  
+温度不参与模型：行动概率为 `softmax(logits / T)`，与 depth 正交。
+
+训练数据：
+
+- belief：heuristic 258k 样本；
+- policy：300 手全 AI 自对弈，6,707 条行动标签；
+- 深度监督：每个 depth 出口都计算 belief/policy loss。
+
+实验结果（验证集）：
+
+```text
+depth 1  best: belief loss ≈ 4.46, top5 ≈ 9.5%, policy acc ≈ 55%
+depth 2  worse
+depth 3  worse
+depth 4  worse
+```
+
+结论：
+
+```text
+在固定特征 MLP 上简单增加 residual 深度，不能自动带来“思考更深”；
+更多层只是增加非线性，容易过拟合，没有引入新的推理步骤。
+```
+
+真正的“思考深度”应该来自：
+
+```text
+lookahead / MCTS / rollouts
+或
+带状态的递归推理
+```
+
+而不是单纯堆叠 MLP 层。温度只控制动作采样随机性，保持独立。
