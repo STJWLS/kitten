@@ -563,6 +563,7 @@
 <script src="range-model-runtime.js"></script>
 <script src="ai.js"></script>
 <script src="cfr.js"></script>
+<script src="expectation.js"></script>
 <script>
 /* UI controller is kept separate from the rules engine and AI policy. */
 (() => {
@@ -1359,7 +1360,18 @@
         hell: { iterations: 6 },
       }[p.difficulty];
       let action = null;
-      if (cfrBudget && window.HoldemCFRSearch) {
+      // Heads-up river: exact range expectation, no opponent/action sampling.
+      if (cfrBudget && game.street === "river" && window.HoldemExpectation) {
+        const alive = game.players.filter((x) => x.seat !== p.seat && !x.folded && !x.allIn);
+        if (alive.length === 1) {
+          try {
+            action = HoldemExpectation.solve(game, p.seat, alive[0].seat, {}).action;
+          } catch (e) {
+            action = null;
+          }
+        }
+      }
+      if (!action && cfrBudget && window.HoldemCFRSearch) {
         try {
           action = HoldemCFRSearch.solve(game, p.seat, cfrBudget).action;
         } catch (e) {

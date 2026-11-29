@@ -474,3 +474,20 @@ web/cfr.js
 
 `training/train_value_model.py` 使用 futureUtility 标签；大样本训练后相关系数约 0.14，
 当前仍不足以替代 CFR 终局 rollout 价值，继续作为离线实验。
+
+## 期望决策模型（不采样对手）
+
+新增 `web/expectation.js`：
+- 枚举当前对手范围（手牌组合 + 权重）；
+- 不采样对手手牌，也不采样对手动作；
+- 对每个 Hero 根动作做范围加权精确 EV；
+- 当前只在 heads-up river 使用；多人/更早街道继续用 CFR 搜索。
+
+与采样 CFR 对比（20 个随机 river 状态）：
+
+```text
+期望模型   EV 256.28 BB/决策，耗时约 534ms
+采样 CFR   EV 241.22 BB/决策，耗时约 21ms
+```
+
+期望模型 EV 更高，但计算明显更慢；这是“精确期望 vs 采样近似”的典型 trade-off。

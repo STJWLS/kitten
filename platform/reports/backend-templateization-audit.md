@@ -1521,3 +1521,16 @@ smoke_test.py                新增：custom API 健康检查
   - hell 6。
 - Value 网络使用 futureUtility 训练，相关系数约 0.14，暂未替代终局价值。
 - 实测浏览器 6 人桌默认启动，AI 行动正常。
+
+## 89. 基于期望的 river 决策模型
+
+- 新增 `web/expectation.js`：
+  - 枚举 heads-up 对手范围；
+  - 不采样对手手牌/动作；
+  - 范围加权计算每个 Hero 动作的期望 EV；
+  - 默认 AI 在 heads-up river 优先使用该模型；
+  - 多人/更早街道继续使用 CFR 搜索。
+- 20 个随机 river 状态：
+  - 期望模型 EV 256.28 BB/决策，约 534ms；
+  - 采样 CFR EV 241.22 BB/决策，约 21ms。
+- 结论：期望模型消除采样方差，但精确枚举成本高；当前作为 river 专用模块。
