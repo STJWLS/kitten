@@ -87,3 +87,21 @@ ai.js
 
 完整动作分布并不自动带来更好的范围推断：把低概率动作也大量喂给模型，会增加噪声。
 更合理的是在**行为策略分布**上采样，并对离线动作做 propensity 加权，而不是均匀展开。
+
+## 全 AI 自对弈迭代（GAN-like 松类比）
+
+```bash
+python training/selfplay_loop.py --rounds=3 --hands=500 --epochs=8 --hidden=128
+```
+
+每一轮：
+
+1. 0 号位也设置成 AI 难度；
+2. 当前 `web/range-model.js` 作为所有 AI 的范围先验；
+3. 收集全 AI 对抗轨迹，训练时所有手牌可见用于标签；
+4. 重新训练 Torch 范围模型；
+5. 新模型写回 `web/range-model.js`。
+
+这不是严格 GAN（没有生成器/判别器），而是“当前模型改变对手行为 → 产生新数据 → 重新训练”的自对弈自举循环。
+
+建议先用 `--fast` 跑通链路，再用完整 AI 搜索做正式训练。`--keep-only-better` 只在验证 loss 改善时替换线上权重。

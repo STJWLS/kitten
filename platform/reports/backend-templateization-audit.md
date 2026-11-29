@@ -1275,3 +1275,17 @@ smoke_test.py                新增：custom API 健康检查
   - 无差别展开完整动作空间会注入大量低概率动作噪声；
   - 对范围推断更有效的是“行为策略分布采样 + propensity 加权”，而不是所有动作等权；
   - 保留 heuristic 数据训练出的模型作为当前最佳先验。
+
+## 74. 全 AI 自对弈数据循环
+
+- 数据生成器支持 `--policy=ai --model=web/range-model.js`：
+  - 0 号位也设置 AI 难度；
+  - 所有座位都由 HoldemAI 决策；
+  - 当前范围模型参与自对弈；
+  - 摊牌/手牌标签仅用于训练数据。
+- 新增 `training/selfplay_loop.py`：
+  - 收集全 AI 对抗数据；
+  - 重新训练 Torch 模型；
+  - 评估后替换 `web/range-model.js`；
+  - 支持 `--keep-only-better`。
+- 说明：这是自对弈自举循环（模型改变对手行为→新数据→重训），不是严格的 GAN。

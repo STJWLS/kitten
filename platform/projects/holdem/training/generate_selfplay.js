@@ -10,7 +10,6 @@ const path = require('path');
 global.window = global;
 global.setTimeout = () => 0;
 require(path.join(__dirname, '..', 'web', 'engine.js'));
-require(path.join(__dirname, '..', 'web', 'ai.js'));
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const [k, v] = a.replace(/^--/, '').split('=');
@@ -20,6 +19,11 @@ const hands = Number(args.hands || 200);
 const outPath = args.out || path.join(__dirname, 'data', 'selfplay.jsonl');
 const fast = args.fast !== 'false';
 const policyMode = args.policy || 'ai';
+if (args.model) {
+  require(path.resolve(args.model));
+  require(path.join(__dirname, '..', 'web', 'range-model-runtime.js'));
+}
+require(path.join(__dirname, '..', 'web', 'ai.js'));
 if (fast) {
   HoldemAI.ITERATIONS.easy = 4;
   HoldemAI.ITERATIONS.medium = 12;
@@ -150,6 +154,8 @@ for (let h = 0; h < hands; h++) {
   const betRule = RULES[Math.floor(Math.random() * RULES.length)];
   const stack = 500 + Math.floor(Math.random() * 20) * 100;
   const g = new Holdem.Game({ players: n, totalChips: stack * n, startingStack: stack, difficulties: diffMap, sb: 10, bb: 20, betRule });
+  // 这本身就是全 AI 自对弈：把 0 号位也当作 AI 难度，而不是人类默认值。
+  g.players[0].difficulty = diffMap[0];
   handNo++;
   g.start();
   let guard = 0;
