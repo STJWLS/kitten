@@ -1434,3 +1434,19 @@ smoke_test.py                新增：custom API 健康检查
   - action 59.1%；
   - size 39.9%。
 - 结论：增强提升尺度泛化，动作仍以域微调模型更好；候选方案是动作/尺度分别选择或集成。
+
+## 84. 从全 AI 轨迹恢复 policy 数据
+
+- 新增 `training/extract_policy_from_belief.py`：
+  - 利用 belief 行的 history 快照；
+  - 按 game/hand/history 分组；
+  - 下一组 history 的最后一条动作作为当前观察者的 policy 标签；
+  - 恢复 85,516 条 AI 决策样本。
+- 用 recovered policy 数据从 heuristic 模型域微调：
+  - action accuracy 62.58%；
+  - macro F1 0.573；
+  - raise size accuracy 71.76%。
+- 对照之前 6,707 条 current-AI policy：
+  - action 59.1% → 62.58%；
+  - size 39.9% → 71.76%。
+- 结论：目标策略数据覆盖是决策模型泛化的主要瓶颈；不改变网络结构，仅扩充/恢复数据即可显著提升。

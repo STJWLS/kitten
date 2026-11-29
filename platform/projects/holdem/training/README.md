@@ -335,3 +335,39 @@ size acc   39.9%
 ```
 
 结论：花色增强显著提升了加注尺度泛化，但动作准确率没有超过域微调模型；当前最佳组合是“域微调负责动作，增强模型负责尺度”的候选集成方向。
+
+## 从全 AI belief 轨迹恢复 policy 数据
+
+新增：
+
+```text
+training/extract_policy_from_belief.py
+```
+
+四桌全 AI belief 数据本身没有 action 标签，但每一行的 history 是“行动前”快照。
+按 `(gameId, handNo, history)` 分组后，下一组 history 的最后一条就是上一观察者的实际动作，
+因此可以恢复每个真实决策点的 policy 标签。
+
+结果：
+
+```text
+输入 belief 行      386,403
+恢复 policy 行       85,516
+```
+
+用 recovered policy 数据从 heuristic 模型域微调：
+
+```text
+action accuracy  62.58%
+macro F1         0.573
+raise size acc   71.76%
+```
+
+相比之前 6,707 条 current-AI policy 数据的域微调：
+
+```text
+action 59.1% → 62.58%
+size   39.9% → 71.76%
+```
+
+说明数据覆盖比结构更关键。
