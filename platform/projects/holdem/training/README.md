@@ -491,3 +491,29 @@ web/cfr.js
 ```
 
 期望模型 EV 更高，但计算明显更慢；这是“精确期望 vs 采样近似”的典型 trade-off。
+
+## GPU 向量化范围期望引擎
+
+新增：
+
+```text
+training/gpu_range_engine.py
+training/bench_gpu_streets.py
+```
+
+- 用 numba 构建 5 张牌强度查找表（2,598,960 项）；
+- 7 张牌手牌在 GPU 上取 21 个 5 张子集的最大值；
+- 枚举对手手牌与未来公共牌；
+- 覆盖 river/turn/flop。
+
+基准（单机，随机一个 Hero/board）：
+
+```text
+river   990 worlds       GPU 0.749s   CPU 0.084s
+turn   45,540 worlds      GPU 0.553s   CPU 0.170s
+flop 1,070,190 worlds     GPU 1.623s   CPU 2.185s
+```
+
+GPU 只有在足够大的 flop 批量上才优于 CPU；river/turn 的小批量被 kernel 启动和索引开销主导。
+
+全 flop 22,100 个公共牌面，按单 flop 约 2.8s（生成+GPU 评估）估算，完整预计算约 17 小时，且还不含 Hero 范围、下注树和多方动作。

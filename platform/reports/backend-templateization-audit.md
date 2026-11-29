@@ -1534,3 +1534,19 @@ smoke_test.py                新增：custom API 健康检查
   - 期望模型 EV 256.28 BB/决策，约 534ms；
   - 采样 CFR EV 241.22 BB/决策，约 21ms。
 - 结论：期望模型消除采样方差，但精确枚举成本高；当前作为 river 专用模块。
+
+## 90. GPU 向量化 Flop/Turn/River 期望引擎
+
+- 新增 `training/gpu_range_engine.py`：
+  - numba 生成 5 张牌强度表；
+  - 7 张牌取 21 个 5 张子集最大值。
+- 新增 `training/bench_gpu_streets.py`：
+  - 枚举对手手牌与未来 runout；
+  - GPU/CPU 评估范围 equity；
+  - 覆盖 flop/turn/river。
+- 性能（单 Hero/board）：
+  - river 990 worlds: GPU 0.749s, CPU 0.084s；
+  - turn 45,540: GPU 0.553s, CPU 0.170s；
+  - flop 1,070,190: GPU 1.623s, CPU 2.185s。
+- GPU 仅在大 flop 批量上占优；小批量被 kernel/索引开销主导。
+- 全 flop 22,100 个公共牌面估算约 17 小时，不含范围/下注树。
