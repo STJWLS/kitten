@@ -19,6 +19,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 const hands = Number(args.hands || 200);
 const outPath = args.out || path.join(__dirname, 'data', 'selfplay.jsonl');
 const fast = args.fast !== 'false';
+const policyMode = args.policy || 'ai';
 if (fast) {
   HoldemAI.ITERATIONS.easy = 4;
   HoldemAI.ITERATIONS.medium = 12;
@@ -32,6 +33,28 @@ const RULES = ['nolimit', 'potlimit', 'fixedlimit'];
 let samples = 0, handNo = 0;
 
 function jsonLine(obj) { out.write(JSON.stringify(obj) + '\n'); }
+
+function heuristicAction(g, seat) {
+  const p = g.players[seat];
+  const toCall = Math.max(0, g.currentBet - p.bet);
+  const board = g.board || [];
+  const s = board.length >= 3 ? HoldemAI.postflopStrength(p.hole, board) : HoldemAI.preflopStrength(p.hole);
+  const diff = p.difficulty || 'medium';
+  const profile = {
+    easy: { raise: 0.72, call: 0.36, bluff: 0.10 },
+    medium: { raise: 0.64, call: 0.30, bluff: 0.07 },
+    hard: { raise: 0.58, call: 0.25, bluff: 0.05 },
+    hell: { raise: 0.52, call: 0.22, bluff: 0.04 },
+  }[diff] || { raise: 0.64, call: 0.30, bluff: 0.07 };
+  const canRaise = g.maxRaiseTo(seat) > g.currentBet && g.maxRaiseTo(seat) >= g.minRaiseTo();
+  if (toCall > 0) {
+    if (canRaise && s > profile.raise && Math.random() < 0.55) return { type: 'raise', amount: g.minRaiseTo() };
+    if (s >= profile.call || Math.random() < profile.bluff) return { type: 'call' };
+    return { type: 'fold' };
+  }
+  if (canRaise && (s > profile.raise * 0.92 || Math.random() < profile.bluff)) return { type: 'raise', amount: g.minRaiseTo() };
+  return { type: 'check' };
+}
 
 for (let h = 0; h < hands; h++) {
   const n = 6 + Math.floor(Math.random() * 5);
@@ -78,7 +101,7 @@ for (let h = 0; h < hands; h++) {
       });
       samples++;
     }
-    const action = HoldemAI.decide(view);
+    const action = policyMode === 'heuristic' ? heuristicAction(g, actor) : HoldemAI.decide(view);
     if (!g.act(action)) {
       const p = g.players[actor];
       const toCall = Math.max(0, g.currentBet - p.bet);

@@ -89,6 +89,17 @@ def featurize(row):
     amount_sum = sum(float(a.get("amount", 0)) for a in th)
     f.append(clip(amount_sum / pot, 0.0, 3.0))
     f.append(clip((float(th[-1].get("amount", 0)) if th else 0.0) / pot, 0.0, 3.0))
+    # 目标对手最近 8 条行动的序列特征（动作、街道、相对下注大小、相对跟注额）
+    seq = th[-8:]
+    for k in range(8):
+        a = seq[k] if k < len(seq) else None
+        if a:
+            for act in ACTIONS: f.append(1.0 if a.get("type") == act else 0.0)
+            for st in STREETS: f.append(1.0 if a.get("street") == st else 0.0)
+            f.append(clip(float(a.get("amount", 0)) / pot, 0, 3))
+            f.append(clip(float(a.get("toCallBefore", 0)) / pot, 0, 3))
+        else:
+            f.extend([0.0] * 10)
     # global context
     bb = max(1.0, float(row.get("bb", 20)))
     observer = row.get("observer", {}); target = row.get("target", {})

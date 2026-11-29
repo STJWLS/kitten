@@ -45,6 +45,19 @@
     const amountSum = th.reduce((s, a) => s + (Number(a.amount) || 0), 0);
     f.push(clip(amountSum / pot, 0, 3));
     f.push(clip((th.length ? (Number(th[th.length - 1].amount) || 0) : 0) / pot, 0, 3));
+    // 目标对手最近 8 条行动的序列特征（与 Python 特征完全一致）
+    const seq = th.slice(-8);
+    for (let k = 0; k < 8; k++) {
+      const a = seq[k];
+      if (a) {
+        for (const act of ACTIONS) f.push(a.type === act ? 1 : 0);
+        for (const st of STREETS) f.push(a.street === st ? 1 : 0);
+        f.push(clip((Number(a.amount) || 0) / pot, 0, 3));
+        f.push(clip((Number(a.toCallBefore) || 0) / pot, 0, 3));
+      } else {
+        for (let q = 0; q < 10; q++) f.push(0);
+      }
+    }
     const bb = Math.max(1, view.bb || 20);
     const n = Math.max(6, view.players.length || 6);
     const active = view.players.filter((p) => !p.folded).length;
