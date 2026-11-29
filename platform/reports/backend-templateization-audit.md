@@ -1373,3 +1373,21 @@ smoke_test.py                新增：custom API 健康检查
   - 动作和加注尺度主要受策略分布偏移影响；
   - 少量目标域数据不足以恢复全部能力；
   - 需要大规模目标策略数据、多域训练和跨域评估。
+
+## 80. Policy 泛化与可解释性
+
+- 多域 policy 模型（heuristic + AI，domain token、域平衡采样）：
+  - heuristic val acc 79.8%；
+  - AI val acc 48.5%，未超过 heuristic-only 的 54%。
+- AI 域微调：
+  - acc 57.7%；
+  - size 39.5%。
+- 特征组置换重要性（heuristic policy 模型，base acc 81.4%）：
+  - context 0.385；
+  - street 0.132；
+  - hole 0.075；
+  - board 0.068；
+  - difficulty 0.041；
+  - target stats 0.038；
+  - action sequence 0.030。
+- 结论：模型对上下文依赖很强，行动序列信息利用不足；策略分布偏移仍是主要泛化瓶颈。

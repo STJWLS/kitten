@@ -226,3 +226,33 @@ raise size acc   35.9%
 4. 行动历史序列编码器；
 5. 跨域评估：heuristic / AI / easy / hard / hell 分开报告；
 6. 线上轻量微调最后层。
+
+## Policy 泛化与可解释性
+
+- 多域模型：`training/train_policy_multidomain.py`
+- AI 域微调：`training/adapt_policy.py`
+- 特征组置换重要性：`training/explain_policy_model.py`
+
+多域训练结果（heuristic + 当前 AI，domain token + domain-balanced sampler）：
+
+```text
+heuristic val: acc 79.8%
+AI val:        acc 48.5%
+```
+
+未能超过 heuristic-only 模型在 AI 域的 54%；少量 AI 数据无法覆盖目标策略分布。
+
+heuristic policy 模型的特征组置换重要性：
+
+```text
+context          accuracy drop 0.385
+street           drop 0.132
+hole             drop 0.075
+board            drop 0.068
+difficulty       drop 0.041
+target stats     drop 0.038
+action sequence  drop 0.030
+baseline accuracy 0.814
+```
+
+说明模型高度依赖底池/筹码/跟注等上下文，行动序列只做了压缩聚合，尚未充分利用顺序信息。
