@@ -19,6 +19,7 @@ const hands = Number(args.hands || 200);
 const outPath = args.out || path.join(__dirname, 'data', 'selfplay.jsonl');
 const fast = args.fast !== 'false';
 const policyMode = args.policy || 'ai';
+const fixedDifficulty = args.difficulty || '';
 if (args.model) {
   require(path.resolve(args.model));
   require(path.join(__dirname, '..', 'web', 'range-model-runtime.js'));
@@ -150,7 +151,7 @@ function heuristicAction(g, seat) {
 for (let h = 0; h < hands; h++) {
   const n = 6 + Math.floor(Math.random() * 5);
   const diffMap = {};
-  for (let i = 0; i < n; i++) diffMap[i] = DIFFS[Math.floor(Math.random() * DIFFS.length)];
+  for (let i = 0; i < n; i++) diffMap[i] = fixedDifficulty || DIFFS[Math.floor(Math.random() * DIFFS.length)];
   const betRule = RULES[Math.floor(Math.random() * RULES.length)];
   const stack = 500 + Math.floor(Math.random() * 20) * 100;
   const g = new Holdem.Game({ players: n, totalChips: stack * n, startingStack: stack, difficulties: diffMap, sb: 10, bb: 20, betRule });

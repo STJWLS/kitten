@@ -105,3 +105,19 @@ python training/selfplay_loop.py --rounds=3 --hands=500 --epochs=8 --hidden=128
 这不是严格 GAN（没有生成器/判别器），而是“当前模型改变对手行为 → 产生新数据 → 重新训练”的自对弈自举循环。
 
 建议先用 `--fast` 跑通链路，再用完整 AI 搜索做正式训练。`--keep-only-better` 只在验证 loss 改善时替换线上权重。
+
+## 四个难度牌桌的全 AI 自对弈
+
+```bash
+python training/four_table_selfplay.py --hands=300 --epochs=5
+```
+
+- 并行生成四张全 AI 牌桌：
+  - 全 easy；
+  - 全 medium；
+  - 全 hard；
+  - 全 hell；
+- 每张牌桌 0 号位也是 AI；
+- 使用当前 `web/range-model.js` 作为先验；
+- 合并四张牌桌的数据训练一个难度条件模型；
+- 默认不覆盖线上模型，确认后加 `--copy`。

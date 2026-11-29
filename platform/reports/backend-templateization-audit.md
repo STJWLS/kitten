@@ -1289,3 +1289,14 @@ smoke_test.py                新增：custom API 健康检查
   - 评估后替换 `web/range-model.js`；
   - 支持 `--keep-only-better`。
 - 说明：这是自对弈自举循环（模型改变对手行为→新数据→重训），不是严格的 GAN。
+
+## 75. 四难度全 AI 自对弈数据
+
+- 数据生成器新增 `--difficulty=easy|medium|hard|hell`；
+- 新增 `training/four_table_selfplay.py`：
+  - 四张牌桌并行生成全 AI 自对弈数据；
+  - 每桌固定一种难度；
+  - 0 号位也设为 AI；
+  - 加载当前范围模型作为先验；
+  - 合并数据后训练一个难度条件模型；
+  - 默认不覆盖线上模型，`--copy` 才替换。
