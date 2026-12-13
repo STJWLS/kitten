@@ -222,7 +222,7 @@
     <div class="dm-hero-stats" id="hero-stats">
       <div class="dm-stat"><b>—</b><span>地点</span></div>
       <div class="dm-stat"><b>—</b><span>我们评分</span></div>
-      <div class="dm-stat"><b>—</b><span>站内信</span></div>
+      <div class="dm-stat"><b>—</b><span>路线</span></div>
     </div>
   </section>
 
@@ -250,12 +250,10 @@
       <div class="dm-side-tabs" id="side-tabs">
         <button class="dm-side-tab active" data-tab="places">地点</button>
         <button class="dm-side-tab" data-tab="routes">路线</button>
-        <button class="dm-side-tab" data-tab="notices">站内信</button>
       </div>
       <div class="dm-side-body" id="side-body">
         <div id="places-panel"></div>
         <div id="routes-panel" class="hidden"></div>
-        <div id="notices-panel" class="hidden"></div>
       </div>
     </aside>
   </div>
@@ -312,7 +310,7 @@
   const CAT_COLOR = {"街景散步":"#bf5f78","咖啡小店":"#b47a48","看展":"#6e7fa5","公园绿地":"#668f70","老建筑":"#8d6f62","夜晚小吃":"#b55258","甜点":"#c982a1","其他":"#8d7b74"};
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}};
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], notices:[], noticeUnread:0, map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -361,27 +359,14 @@
     const j = await api("/api/p/" + PID + "/action", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:action, payload:payload||{}, rev:S.rev})});
     S.rev = j.rev || S.rev;
     await loadState();
-    try { await loadNotices(); } catch (e) {}
     return j;
   }
-  async function loadMeAndNotices() {
+  async function loadMe() {
     try {
       const s = await api("/api/session");
       if (s.session && s.session.user) S.me = s.session.user;
     } catch (e) {}
-    try { await loadNotices(); } catch (e) {}
   }
-  async function loadNotices() {
-    const j = await api("/api/notifications?limit=60");
-    S.notices = (j.items || []).filter(n => n.module === "date-map");
-    S.noticeUnread = S.notices.filter(n => !n.read).length;
-    renderNotices();
-    renderStats();
-  }
-  async function markNoticesRead() {
-    try { await api("/api/notifications/read", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({module:"date-map", all:true})}); await loadNotices(); toast("站内信已标记为已读"); } catch (e) { toast(e.message, true); }
-  }
-
   // ---------- map ----------
   function initMap() {
     if (S.map) return;
@@ -449,10 +434,9 @@
   }
   function renderStats() {
     const places = S.data.places || [];
-    const unread = S.noticeUnread || 0;
     $("#hero-stats").innerHTML = '<div class="dm-stat"><b>' + places.length + '</b><span>地点</span></div>' +
       '<div class="dm-stat"><b>' + avgOurRating(places) + '</b><span>我们评分</span></div>' +
-      '<div class="dm-stat"><b>' + unread + '</b><span>未读站内信</span></div>';
+      '<div class="dm-stat"><b>' + (S.savedRoutes||[]).length + '</b><span>路线</span></div>';
   }
   function renderPlaces() {
     const places = filteredPlaces();
@@ -482,7 +466,11 @@
     let saveHtml = '';
     if (stops.length) {
       const other = S.me === 'kitten' ? 'puppy' : 'kitten';
-      saveHtml = '<div class="dm-route-total">步行约 <b>' + (total*1.18).toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(total*1.18/4.8*60)) + ' 分钟 · 按步行距离粗算</span></div>' +
+      const km = total * 1.18;
+      const travel = km > 60
+        ? '全程约 <b>' + km.toFixed(0) + ' km</b><span>·</span><span>跨城路线，建议高铁/自驾</span>'
+        : '步行约 <b>' + km.toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(km/4.8*60)) + ' 分钟 · 按步行距离粗算</span>';
+      saveHtml = '<div class="dm-route-total">' + travel + '</div>' +
         (canEdit ? '<label class="dm-route-shared"><input type="checkbox" id="route-shared" ' + (S.routeShared ? 'checked' : '') + '> 允许 ' + esc(other) + ' 一起编辑这条路线</label>' : '<div class="dm-route-readonly">这是一条只读路线，只有创建者可以修改</div>') +
         '<div class="dm-route-save"><input id="route-name" maxlength="60" placeholder="给这条路线起个名字" value="' + esc(S.draftName || "") + '"><button class="dm-btn-primary" id="save-route" ' + (canEdit ? '' : 'disabled') + '>' + (editing ? '更新路线' : '保存路线') + '</button></div>';
       if (editing) saveHtml += '<div class="dm-route-readonly">正在编辑「' + esc(editing.name) + '」 · ' + (editing.canEdit ? '可保存修改' : '只读') + '</div>';
@@ -497,15 +485,8 @@
     el.innerHTML = '<div class="dm-side-head"><span class="k">路线 · ' + stops.length + ' 站' + (editing ? ' · 编辑中' : '') + '</span><button class="link" id="clear-route">清空</button></div>' + draftHtml + saveHtml +
       '<div class="dm-section-label">大家保存的路线</div>' + savedHtml + (stops.length ? '<button class="dm-btn-ghost" id="load-default" style="margin-top:9px;width:100%">＋ 从地点列表继续加站</button>' : "");
   }
-  function renderNotices() {
-    if (S.tab !== "notices") return;
-    const el = $("#notices-panel");
-    const head = '<div class="dm-side-head"><span class="k">站内信 · ' + S.noticeUnread + ' 未读</span><button class="link" id="read-notices">全部已读</button></div>';
-    if (!S.notices.length) { el.innerHTML = head + '<div class="dm-empty"><b>✉️</b>还没有站内信<br>当有人给地点打分或评论时，参与过的人都会收到通知</div>'; return; }
-    el.innerHTML = head + S.notices.map(n => '<div class="dm-notice ' + (n.read?'':'unread') + '"><div class="t">' + esc(n.title || "心动坐标") + '</div><div class="b">' + esc(n.body || "") + '</div><div class="d">' + fmtTime(n.created) + (n.actor ? ' · ' + esc(userLabel(n.actor)) : '') + '</div>' + (n.read?'':'<span class="dot"></span>') + '</div>').join("");
-  }
   function renderAll() {
-    renderStats(); renderPlaces(); renderRoutes(); renderNotices(); renderMap(); renderDetailIfOpen(); renderRouteDetailIfOpen();
+    renderStats(); renderPlaces(); renderRoutes(); renderMap(); renderDetailIfOpen(); renderRouteDetailIfOpen();
   }
 
   // ---------- detail ----------
@@ -547,7 +528,12 @@
     const stopsHtml = stops.length ? stops.map((p,i) => '<div class="dm-route-detail-stop"><div class="n">' + (i+1) + '</div><div><div class="t">' + esc(p.name) + '</div><div class="s">' + esc(p.category) + ' · ' + esc(p.address || "位置待补充") + '</div></div></div>').join("") : '<div class="dm-empty">路线里的地点已被删除</div>';
     const comments = (r.comments || []).slice().reverse().map(c => '<div class="dm-comment"><div class="dm-comment-top"><b>' + esc(userLabel(c.user)) + '</b><span>' + fmtTime(c.at) + '</span></div><div class="dm-comment-text">' + esc(c.text) + '</div></div>').join("") || '<div class="dm-empty" style="padding:10px 0">还没有人评论这条路线，说说你们的安排吧</div>';
     $("#route-head").innerHTML = '<div><h2>🗺 ' + esc(r.name) + '</h2><div class="sub">由 ' + owner + ' 创建 · ' + perm + ' · ' + (r.placeIds||[]).length + ' 站</div></div><button class="dm-modal-close" data-close="route-modal">×</button>';
-    $("#route-body").innerHTML = '<div class="dm-route-total">步行约 <b>' + (total*1.18).toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(total*1.18/4.8*60)) + ' 分钟</span></div>' +
+    const km = total * 1.18;
+    const travel = km > 60
+      ? '全程约 <b>' + km.toFixed(0) + ' km</b><span>·</span><span>跨城路线，建议高铁/自驾</span>'
+      : '步行约 <b>' + km.toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(km/4.8*60)) + ' 分钟</span>';
+    $("#route-body").innerHTML = '<div class="dm-route-total">' + travel + '</div>' +
+      (r.note ? '<div class="dm-route-readonly">' + esc(r.note) + '</div>' : '') +
       '<div class="dm-section-label">路线站点</div><div class="dm-route-detail-stops">' + stopsHtml + '</div>' +
       '<div class="dm-section-label">路线评论 · ' + (r.commentCount||0) + '</div>' + comments +
       '<div class="dm-comment-form"><input id="route-comment-input" maxlength="400" placeholder="对这条路线说点什么…"><button class="dm-btn-primary" id="route-comment-send">发送</button></div>' +
@@ -577,8 +563,7 @@
       S.tab = b.dataset.tab; document.querySelectorAll(".dm-side-tab").forEach(x => x.classList.toggle("active", x === b));
       $("#places-panel").classList.toggle("hidden", S.tab !== "places");
       $("#routes-panel").classList.toggle("hidden", S.tab !== "routes");
-      $("#notices-panel").classList.toggle("hidden", S.tab !== "notices");
-      if (S.tab === "routes") renderRoutes(); if (S.tab === "notices") { renderNotices(); loadNotices().catch(()=>{}); }
+      if (S.tab === "routes") renderRoutes();
     });
     $("#places-panel").addEventListener("click", e => {
       const add = e.target.closest("[data-add-route]"); if (add) { e.stopPropagation(); addToDraft(add.dataset.addRoute); return; }
@@ -597,7 +582,6 @@
       const load = e.target.closest("[data-load-route]"); if (load) { loadRoute(load.dataset.loadRoute); return; }
     });
     $("#routes-panel").addEventListener("change", e => { if (e.target && e.target.id === "route-shared") S.routeShared = !!e.target.checked; });
-    $("#notices-panel").addEventListener("click", e => { if (e.target.closest("#read-notices")) markNoticesRead(); });
     $("#add-form").addEventListener("submit", submitPlace);
     $("#detail-modal").addEventListener("click", onDetailClick);
     $("#route-modal").addEventListener("click", onRouteClick);
@@ -617,8 +601,8 @@
   }
   function switchTab(tab) {
     S.tab = tab; document.querySelectorAll(".dm-side-tab").forEach(x=>x.classList.toggle("active", x.dataset.tab===tab));
-    $("#places-panel").classList.toggle("hidden", tab!=="places"); $("#routes-panel").classList.toggle("hidden", tab!=="routes"); $("#notices-panel").classList.toggle("hidden", tab!=="notices");
-    if (tab==="routes") renderRoutes(); if (tab==="notices") renderNotices();
+    $("#places-panel").classList.toggle("hidden", tab!=="places"); $("#routes-panel").classList.toggle("hidden", tab!=="routes");
+    if (tab==="routes") renderRoutes();
   }
   function addToDraft(id) {
     if (!placeById(id)) return;
@@ -688,7 +672,7 @@
 
   async function init() {
     // 类别选项已静态写入，避免 iframe 首屏/缓存导致空 select。
-    initMap(); bind(); await loadMeAndNotices(); await loadState();
+    initMap(); bind(); await loadMe(); await loadState();
     // 默认选中第一个地点，地图聚焦
     if (!S.selected && S.data.places && S.data.places.length) S.selected = S.data.places[0].id;
     renderAll();

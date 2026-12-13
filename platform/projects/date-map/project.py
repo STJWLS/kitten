@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import copy
+import json
+import os
 import random
 import secrets
 import threading
@@ -31,6 +33,16 @@ _REVIEW_POOL = [
     ("内容不算多，安排一小时左右刚好，别期待太高。", 3),
 ]
 _REVIEW_AUTHORS = ["阿梨", "小满", "Yuki", "一颗桃", "周末去散步", "南风", "阿橘", "木木"]
+
+
+def _load_reference():
+    path = os.path.join(os.path.dirname(__file__), "testdata", "reference_trip.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
 
 
 def _sid(prefix="p"):
@@ -121,7 +133,8 @@ class Project(JsonDocProject):
         return rev, data, audit
 
     def default_state(self):
-        return {"version": 1, "places": _seed_places(), "routes": [], "meta": {"createdAt": now_iso()}}
+        return {"version": 1, "places": _seed_places(), "routes": [],
+                "meta": {"createdAt": now_iso()}, "reference": _load_reference()}
 
     # ---------------- helpers ----------------
     def _find(self, data, place_id):
@@ -318,6 +331,59 @@ class Project(JsonDocProject):
             dp["reviewCount"] = int(dp.get("reviewCount") or 0) + random.randint(1, 9)
             dp["fetchedAt"] = now_iso()
             p["dianping"] = dp
+            return data
+
+        if action == "import_reference":
+            ref = data.get("reference") or _load_reference()
+            if not ref:
+                raise ProjectError("not_found", "没有可用的参考资料", 404)
+            by_id = {str(p.get("id")): p for p in places}
+            added = 0
+            for row in ref.get("places") or []:
+                rid = str(row.get("id") or "")
+                if not rid or rid in by_id:
+                    continue
+                places.append({
+                    "id": rid, "name": str(row.get("name") or "")[:80],
+                    "category": str(row.get("category") or "其他")[:20],
+                    "lat": row.get("lat"), "lng": row.get("lng"),
+                    "address": str(row.get("address") or "")[:160],
+                    "city": str(row.get("city") or "")[:20],
+                    "note": str(row.get("note") or "")[:500],
+                    "createdBy": "system", "createdAt": now_iso(),
+                    "ratings": {}, "comments": [], "participants": [],
+                    "dianping": _make_dianping(row.get("name"), row.get("category"), row.get("dianpingRating")),
+                })
+                added += 1
+            by_id = {str(p.get("id")): p for p in places}
+            routes = data.setdefault("routes", [])
+            existing = {str(r.get("id")): r for r in routes}
+            added_routes = 0
+            for row in ref.get("routes") or []:
+                rid = str(row.get("id") or "")
+                if not rid or rid in existing:
+                    continue
+                ids = [str(x) for x in (row.get("placeIds") or []) if str(x) in by_id]
+                if not ids:
+                    continue
+                comments = []
+                for c in (row.get("comments") or []):
+                    comments.append({"id": str(c.get("id") or _sid("rc")), "user": c.get("user") or "kitten",
+                                     "text": str(c.get("text") or "")[:400], "at": now_iso()})
+                parts = [row.get("owner") or "kitten"]
+                for c in comments:
+                    if c["user"] not in parts:
+                        parts.append(c["user"])
+                routes.append({
+                    "id": rid, "owner": row.get("owner") or "kitten",
+                    "name": str(row.get("name") or "参考路线")[:60],
+                    "placeIds": ids, "editableByAll": bool(row.get("editableByAll")),
+                    "comments": comments, "participants": parts,
+                    "note": str(row.get("note") or "")[:500],
+                    "createdAt": now_iso(), "updatedAt": now_iso(),
+                })
+                added_routes += 1
+            data["referenceImportedAt"] = now_iso()
             return data
 
         if action == "save_route":

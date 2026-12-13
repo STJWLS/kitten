@@ -1,0 +1,69 @@
+{
+  "source": "周末约会目的地求推荐.html",
+  "title": "复旦女友 · 周五到周日约会计划",
+  "scenario": {
+    "origin": "上海 iapm（周五 17:00 下班，尽量从虹桥出发）",
+    "people": ["kitten", "puppy"],
+    "dates": ["2026-12-18 周五", "2026-12-19 周六", "2026-12-20 周日"],
+    "constraints": [
+      "两人都是南京人，排除南京",
+      "不想去人多的地方，喜欢逛吃和轻娱乐",
+      "不玩刺激性项目，不去游乐园",
+      "puppy 晕车，公共交通尽量全程高铁",
+      "周五最早 17:00 下班，周五出发，住周五周六两晚，周日回",
+      "希望两个白天都能被充分撑满"
+    ],
+    "shortlist": ["济南", "徐州", "铜陵永泉小镇", "徐州—枣庄路线"]
+  },
+  "research": [
+    {"id": "r_origin", "topic": "出发", "text": "上海 iapm 周五 17:00 下班，优先从虹桥坐高铁；徐州东、济南西、铜陵北都在高铁线上，但铜陵北到永泉小镇还需要一段车程。"},
+    {"id": "r_weather", "topic": "天气", "text": "2026-12-18 至 12-20 的天气快照显示华东偏冷，徐州、枣庄一带有雨雪概率，户外行程要留室内备选；济南冬季以泉水、老城和博物馆为主。"},
+    {"id": "r_xuzhou", "topic": "徐州", "text": "徐州适合作为周五晚到达的中转：徐州东站高铁班次多，户部山、云龙湖、回龙窝可以组成一天逛吃；第二天转台儿庄。"},
+    {"id": "r_zaozhuang", "topic": "枣庄", "text": "台儿庄古城冬季淡季人相对少，夜景、摇橹船和客栈适合两个人慢慢逛；从徐州东到枣庄/台儿庄需要预留换乘时间。"},
+    {"id": "r_jinan", "topic": "济南", "text": "济南泉水线：趵突泉—大明湖—曲水亭街—芙蓉街，适合一天 citywalk；冬季户外体感冷，适合多安排馆子和室内休息。"},
+    {"id": "r_tongling", "topic": "铜陵永泉小镇", "text": "永泉小镇是园林+温泉的度假型选项，适合躺平式约会；但从铜陵站到小镇还需要打车，晕车的人要谨慎。"},
+    {"id": "r_conclusion", "topic": "结论", "text": "如果优先公共交通和两个完整白天，徐州—枣庄是最稳的组合；如果只想放松，永泉小镇更偏度假；济南适合喜欢老城和泉水的人。"}
+  ],
+  "assistant_points": [
+    "先排除南京，再按高铁可达、少换乘、冬季室内备选、两人逛吃轻娱乐排序。",
+    "周五 17:00 下班后从虹桥出发，优先住徐州东站附近，周六去台儿庄，周日回上海。",
+    "如果选济南，建议周五晚到济南西，周六趵突泉—大明湖—曲水亭街，周日老商埠或博物馆后返程。",
+    "如果选永泉小镇，重点放在温泉和酒店，不要把它当成高密度景点行程。",
+    "所有方案都要保留雨雪和低温备选，不要把两天排满户外。"
+  ],
+  "places": [
+    {"id": "ref_shanghai_iapm", "name": "上海 iapm · 出发点", "category": "其他", "lat": 31.2136, "lng": 121.4583, "address": "徐汇区淮海中路999号", "note": "puppy 周五 17:00 下班，从这里去虹桥站。", "city": "上海", "dianpingRating": 4.6},
+    {"id": "ref_shanghai_hongqiao", "name": "上海虹桥站", "category": "其他", "lat": 31.1979, "lng": 121.3264, "address": "闵行区申贵路1500号", "note": "周五晚高铁出发的首选站；尽量选直达、少换乘。", "city": "上海", "dianpingRating": 4.3},
+    {"id": "ref_jinan_baotu", "name": "趵突泉", "category": "老建筑", "lat": 36.6614, "lng": 117.0091, "address": "济南市历下区趵突泉南路1号", "note": "济南泉水线的核心；冬季水汽和泉眼很有氛围，但户外体感冷。", "city": "济南", "dianpingRating": 4.7},
+    {"id": "ref_jinan_daming", "name": "大明湖", "category": "公园绿地", "lat": 36.6766, "lng": 117.0237, "address": "济南市历下区大明湖路271号", "note": "和趵突泉、曲水亭街可以串成一条慢走路线。", "city": "济南", "dianpingRating": 4.6},
+    {"id": "ref_xuzhou_yunlong", "name": "云龙湖", "category": "公园绿地", "lat": 34.2472, "lng": 117.1548, "address": "徐州市泉山区云龙湖风景名胜区", "note": "徐州适合散步和看落日的地方，冬天风大，记得带外套。", "city": "徐州", "dianpingRating": 4.5},
+    {"id": "ref_xuzhou_hubushan", "name": "户部山 · 回龙窝", "category": "街景散步", "lat": 34.2587, "lng": 117.1921, "address": "徐州市云龙区户部山", "note": "老街区逛吃组合，适合周五晚或周六上午；比纯景区更适合两个人慢慢走。", "city": "徐州", "dianpingRating": 4.4},
+    {"id": "ref_zaozhuang_taierzhuang", "name": "台儿庄古城", "category": "老建筑", "lat": 34.5606, "lng": 117.7346, "address": "枣庄市台儿庄区华兴路东段", "note": "冬季淡季人相对少，夜景和摇橹船适合约会；从徐州东转高铁/大巴，晕车的人要提前规划。", "city": "枣庄", "dianpingRating": 4.6},
+    {"id": "ref_tongling_yongquan", "name": "永泉小镇", "category": "看展", "lat": 30.9778, "lng": 118.0456, "address": "铜陵市义安区钟鸣镇永泉村", "note": "园林+温泉的度假备选，适合躺平；铜陵站到小镇还需打车，晕车慎选。", "city": "铜陵", "dianpingRating": 4.5}
+  ],
+  "routes": [
+    {
+      "id": "ref_route_xuzhou_zaozhuang",
+      "name": "徐州—枣庄 · 冬日逛吃两日线",
+      "owner": "kitten",
+      "editableByAll": true,
+      "placeIds": ["ref_shanghai_hongqiao", "ref_xuzhou_hubushan", "ref_xuzhou_yunlong", "ref_zaozhuang_taierzhuang"],
+      "note": "周五晚虹桥到徐州东；周六户部山—云龙湖—台儿庄；周日返程。",
+      "comments": [
+        {"id": "ref_rc_1", "user": "kitten", "text": "优先保证高铁少换乘，台儿庄那段要留足时间。"},
+        {"id": "ref_rc_2", "user": "puppy", "text": "冬天如果下雪，户部山可以换成室内馆子。"}
+      ]
+    },
+    {
+      "id": "ref_route_jinan",
+      "name": "济南 · 泉城慢走两日线",
+      "owner": "puppy",
+      "editableByAll": false,
+      "placeIds": ["ref_shanghai_hongqiao", "ref_jinan_baotu", "ref_jinan_daming"],
+      "note": "适合喜欢老城和泉水；周五晚到济南西，周六慢走，周日返程。",
+      "comments": [
+        {"id": "ref_rc_3", "user": "puppy", "text": "两天不要排户外太久，冷的话就多进馆子。"}
+      ]
+    }
+  ]
+}

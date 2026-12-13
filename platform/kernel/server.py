@@ -2036,6 +2036,21 @@ class Handler(BaseHTTPRequestHandler):
                 lines.append("课程：" + "、".join("%s(%s)" % (c.get("code"), c.get("cn") or c.get("name") or "") for c in courses[:16]))
             if exams:
                 lines.append("考试：" + "、".join("%s %s %s" % (e.get("course"), e.get("date"), e.get("time") or "") for e in exams[:10]))
+            if module == "date-map":
+                try:
+                    proj = self.registry.get("date-map")
+                    _rev, dd = proj.state(user) if proj else (0, {})
+                    dd = dd if isinstance(dd, dict) else {}
+                    places = dd.get("places") or []
+                    routes = dd.get("routes") or []
+                    ref = dd.get("reference") or {}
+                    lines.append("心动坐标：%d 个地点，%d 条路线；参考资料=%s。地点=%s" % (
+                        len(places), len(routes), ref.get("title") or "无",
+                        "、".join(str(p.get("name") or "") for p in places[:12])))
+                    if routes:
+                        lines.append("路线=" + "；".join("%s(%d站,%s)" % (r.get("name"), len(r.get("placeIds") or []), "共同编辑" if r.get("editableByAll") else "仅本人编辑") for r in routes[:10]))
+                except Exception:
+                    pass
             try:
                 rev, pad = self.registry.get("scratchpad").state(); pads = (pad or {}).get("items") or []
                 lines.append("临时便签：%d 条。" % len(pads))
@@ -2172,6 +2187,45 @@ class Handler(BaseHTTPRequestHandler):
                  "participants": {"type": "array"}, "mentions": {"type": "array"}}}},
             {"name": "schedule_special_delete", "description": "删除特殊安排，按 id 定位或 code+weeks/day/start",
              "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "code": {"type": "string"}, "weeks": {"type": "array"}, "day": {"type": "integer"}, "start": {"type": "integer"}}}},
+        ],
+        "date-map": [
+            {"name": "date_map_overview", "description": "读取心动坐标：地点、路线、参考资料和总体统计",
+             "parameters": {"type": "object", "properties": {}}},
+            {"name": "date_map_research", "description": "读取心动坐标里保存的聊天记录参考资料、约束和结论；用于复刻之前的约会计划对话",
+             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}}},
+            {"name": "date_map_search", "description": "在心动坐标的地点、路线、参考资料中检索关键词",
+             "parameters": {"type": "object", "properties": {"query": {"type": "string"},
+                 "scope": {"type": "string", "description": "places/routes/research/all"}}}},
+            {"name": "date_map_place_detail", "description": "按地点 id 或名称读取地点详情（点评、评分、评论）",
+             "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}},
+            {"name": "date_map_create_place", "description": "在心动坐标地图上新增一个地点",
+             "parameters": {"type": "object", "properties": {
+                 "name": {"type": "string"}, "category": {"type": "string"},
+                 "lat": {"type": "number"}, "lng": {"type": "number"},
+                 "address": {"type": "string"}, "note": {"type": "string"}}, "required": ["name", "lat", "lng"]}},
+            {"name": "date_map_rate_place", "description": "给心动坐标中的地点打 0–5 分",
+             "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "rating": {"type": "integer"}},
+                 "required": ["rating"]}},
+            {"name": "date_map_comment_place", "description": "给心动坐标中的地点写评论",
+             "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "text": {"type": "string"}},
+                 "required": ["text"]}},
+            {"name": "date_map_refresh_dianping", "description": "刷新某个地点的大众点评快照",
+             "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}},
+            {"name": "date_map_list_routes", "description": "列出所有用户保存的路线、权限和评论数",
+             "parameters": {"type": "object", "properties": {}}},
+            {"name": "date_map_route_detail", "description": "读取一条路线的站点、权限、评论",
+             "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}},
+            {"name": "date_map_create_route", "description": "创建或更新一条路线；可用地点 id 或名称，设置是否允许共同编辑",
+             "parameters": {"type": "object", "properties": {
+                 "id": {"type": "string"}, "name": {"type": "string"},
+                 "place_ids": {"type": "array", "items": {"type": "string"}},
+                 "place_names": {"type": "array", "items": {"type": "string"}},
+                 "editableByAll": {"type": "boolean"}}}},
+            {"name": "date_map_comment_route", "description": "给一条路线写评论",
+             "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "text": {"type": "string"}},
+                 "required": ["text"]}},
+            {"name": "date_map_import_reference", "description": "把参考资料中的城市/地点/路线导入心动坐标地图，用于复原聊天记录里的候选方案",
+             "parameters": {"type": "object", "properties": {}}},
         ],
         "wishpool": [
             {"name": "wishpool_list", "description": "读取许愿池愿望列表",
@@ -2855,6 +2909,175 @@ class Handler(BaseHTTPRequestHandler):
                 if changed:
                     with SCHEDULE_LOCK: self._sched_save(data)
                 return {"deleted": old.get("code"), "ui": {"module": "schedule", "actions": [{"type": "reload_host"}]}}
+        if str(name).startswith("date_map_"):
+            proj = self.registry.get("date-map")
+            if not proj or not self._can_access(user, "date-map"):
+                raise ProjectError("forbidden", "没有心动坐标访问权限", 403)
+            rev, data, _audit = proj._load()
+            data = data if isinstance(data, dict) else {}
+            def _dm_rev():
+                nonlocal rev, data
+                return rev
+            def _dm_do(action, payload):
+                nonlocal rev, data
+                rev, data = proj.dispatch(action, payload, rev=rev, role=user, write_allowed=True)
+                return data
+            def _dm_place(args):
+                key = str(args.get("id") or args.get("placeId") or "").strip()
+                name = str(args.get("name") or "").strip()
+                for p in data.get("places") or []:
+                    if key and str(p.get("id")) == key:
+                        return p
+                    if name and str(p.get("name")) == name:
+                        return p
+                if name:
+                    for p in data.get("places") or []:
+                        if name.lower() in str(p.get("name") or "").lower():
+                            return p
+                raise ProjectError("not_found", "地点不存在：" + (name or key), 404)
+            def _dm_route(args):
+                key = str(args.get("id") or args.get("routeId") or "").strip()
+                name = str(args.get("name") or "").strip()
+                for r in data.get("routes") or []:
+                    if key and str(r.get("id")) == key:
+                        return r
+                    if name and str(r.get("name")) == name:
+                        return r
+                raise ProjectError("not_found", "路线不存在：" + (name or key), 404)
+            def _dm_place_card(p):
+                dp = p.get("dianping") or {}
+                vals = [int(v.get("value", 0)) for v in (p.get("ratings") or {}).values() if isinstance(v, dict)]
+                return {"id": p.get("id"), "name": p.get("name"), "category": p.get("category"),
+                        "city": p.get("city") or "", "lat": p.get("lat"), "lng": p.get("lng"),
+                        "address": p.get("address") or "", "note": p.get("note") or "",
+                        "dianping": {"rating": dp.get("rating"), "reviewCount": dp.get("reviewCount")},
+                        "ourRating": round(sum(vals)/len(vals), 2) if vals else None,
+                        "ratingCount": len(vals), "commentCount": len(p.get("comments") or [])}
+            def _dm_route_card(r):
+                ids = [str(x) for x in (r.get("placeIds") or [])]
+                names = []
+                for pid in ids:
+                    pp = next((x for x in data.get("places") or [] if str(x.get("id")) == pid), None)
+                    names.append(pp.get("name") if pp else pid)
+                return {"id": r.get("id"), "name": r.get("name"), "owner": r.get("owner"),
+                        "editableByAll": bool(r.get("editableByAll")), "stops": names,
+                        "commentCount": len(r.get("comments") or []), "note": r.get("note") or ""}
+
+            if name == "date_map_overview":
+                ref = data.get("reference") or {}
+                routes = [_dm_route_card(r) for r in (data.get("routes") or [])]
+                return {"module": "date-map", "places": [_dm_place_card(p) for p in (data.get("places") or [])],
+                        "routes": routes, "researchTitle": ref.get("title"),
+                        "scenario": ref.get("scenario") or {},
+                        "referenceImportedAt": data.get("referenceImportedAt")}
+
+            if name == "date_map_research":
+                ref = data.get("reference") or {}
+                q = str(args.get("query") or "").strip().lower()
+                rows = []
+                all_text = json.dumps(ref, ensure_ascii=False).lower()
+                broad = bool(q and q in all_text)
+                for r in ref.get("research") or []:
+                    text = (str(r.get("topic") or "") + " " + str(r.get("text") or ""))
+                    if not q or broad or q in text.lower():
+                        rows.append(r)
+                return {"source": ref.get("source"), "title": ref.get("title"),
+                        "scenario": ref.get("scenario") or {}, "research": rows,
+                        "assistant_points": ref.get("assistant_points") or [],
+                        "places": ref.get("places") or [], "routes": ref.get("routes") or []}
+
+            if name == "date_map_search":
+                q = str(args.get("query") or "").strip().lower()
+                scope = str(args.get("scope") or "all")
+                places = [_dm_place_card(p) for p in (data.get("places") or [])
+                          if not q or q in (" ".join(str(p.get(k) or "") for k in ("name", "category", "address", "note", "city"))).lower()]
+                routes = [_dm_route_card(r) for r in (data.get("routes") or [])
+                          if not q or q in (" ".join(str(r.get(k) or "") for k in ("name", "note")) + " " + " ".join(_dm_route_card(r)["stops"])).lower()]
+                ref = data.get("reference") or {}
+                research = [r for r in (ref.get("research") or [])
+                            if not q or q in (str(r.get("topic") or "") + " " + str(r.get("text") or "")).lower()]
+                out = {}
+                if scope in ("all", "places"): out["places"] = places[:40]
+                if scope in ("all", "routes"): out["routes"] = routes[:40]
+                if scope in ("all", "research"): out["research"] = research[:40]
+                if scope == "all": out["assistant_points"] = ref.get("assistant_points") or []
+                return out
+
+            if name == "date_map_place_detail":
+                p = _dm_place(args)
+                dp = p.get("dianping") or {}
+                return {"place": _dm_place_card(p), "dianping": dp,
+                        "comments": p.get("comments") or [], "ratings": p.get("ratings") or {},
+                        "participants": p.get("participants") or []}
+
+            if name == "date_map_create_place":
+                p = {"name": str(args.get("name") or "").strip()[:80],
+                     "category": str(args.get("category") or "其他")[:20],
+                     "lat": args.get("lat"), "lng": args.get("lng"),
+                     "address": str(args.get("address") or "")[:160],
+                     "note": str(args.get("note") or "")[:500]}
+                data = _dm_do("add_place", p)
+                created = (data.get("places") or [])[-1]
+                return {"created": _dm_place_card(created),
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_rate_place":
+                p = _dm_place(args)
+                data = _dm_do("rate", {"placeId": p.get("id"), "rating": args.get("rating")})
+                return {"rated": p.get("name"), "rating": args.get("rating"),
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_comment_place":
+                p = _dm_place(args)
+                data = _dm_do("comment", {"placeId": p.get("id"), "text": args.get("text")})
+                return {"commented": p.get("name"), "comments": len(next(x for x in data.get("places") or [] if x.get("id") == p.get("id")).get("comments") or []),
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_refresh_dianping":
+                p = _dm_place(args)
+                data = _dm_do("refresh_dianping", {"placeId": p.get("id")})
+                return {"refreshed": p.get("name"), "dianping": next(x for x in data.get("places") or [] if x.get("id") == p.get("id")).get("dianping"),
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_list_routes":
+                return {"routes": [_dm_route_card(r) for r in (data.get("routes") or [])]}
+
+            if name == "date_map_route_detail":
+                r = _dm_route(args)
+                return {"route": _dm_route_card(r), "comments": r.get("comments") or []}
+
+            if name == "date_map_create_route":
+                ids = [str(x) for x in (args.get("place_ids") or []) if str(x)]
+                for nm in (args.get("place_names") or []):
+                    pp = _dm_place({"name": str(nm)})
+                    ids.append(str(pp.get("id")))
+                if not ids:
+                    raise ProjectError("bad_request", "路线至少需要一个地点", 400)
+                payload = {"name": str(args.get("name") or "AI 约会路线")[:60],
+                           "placeIds": ids, "editableByAll": bool(args.get("editableByAll"))}
+                if args.get("id"): payload["id"] = str(args.get("id"))
+                data = _dm_do("save_route", payload)
+                rid = payload.get("id")
+                if not rid:
+                    cand = [x for x in data.get("routes") or [] if x.get("name") == payload["name"]]
+                    rid = cand[-1].get("id") if cand else ""
+                route = next((x for x in data.get("routes") or [] if x.get("id") == rid), None)
+                return {"route": _dm_route_card(route) if route else None,
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_comment_route":
+                r = _dm_route(args)
+                data = _dm_do("comment_route", {"routeId": r.get("id"), "text": args.get("text")})
+                return {"commented": r.get("name"), "comments": len(r.get("comments") or []) + 1,
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_import_reference":
+                before = len(data.get("places") or [])
+                data = _dm_do("import_reference", {})
+                return {"importedPlaces": max(0, len(data.get("places") or []) - before),
+                        "places": len(data.get("places") or []), "routes": len(data.get("routes") or []),
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
         raise ProjectError("bad_request", "未知工具：" + str(name), 400)
 
     def _ai_tool_prompt(self, module, user):
@@ -2866,6 +3089,9 @@ class Handler(BaseHTTPRequestHandler):
         lines = ["当前模块：%s（%s）。你正在这个模块内协助用户。" % (title, module),
                  "通用工具（workspace_overview / schedule_agenda / map_place_list / scratchpad_*）在所有模块可用；写操作使用当前模块专属工具。",
                  "优先查询真实数据再行动，不要只用常识回答。", "你可以使用以下工具："]
+        if module == "date-map":
+            lines.append("这是「心动坐标」约会地图。需要复刻用户之前的约会计划聊天内容时，先调用 date_map_research / date_map_search 读取参考资料、地点、路线与评论，再基于真实数据整理；需要把候选城市落到地图时使用 date_map_import_reference。")
+            lines.append("date_map_* 工具只在这个应用内可用；不要声称在其它模块也能调用它们。")
         for d in defs:
             lines.append("- %s: %s 参数=%s" % (d["name"], d["description"], json.dumps(d["parameters"], ensure_ascii=False)))
         lines.append("需要调用工具时，只输出一行 JSON，例如：")

@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from kernel.project import TZ
 from kernel.protocol import ProjectError, ok
 
-PREFIXES = ["/api/ai/", "/api/files", "/api/llm/"]
+PREFIXES = ["/api/ai/", "/api/files", "/api/llm/", "/api/dsh/"]
 
 
 def handle(handler, method, path, parsed):
@@ -174,8 +174,9 @@ def handle(handler, method, path, parsed):
             body = handler._read_json()
             rid = str(body.get("run_id") or "").strip()
             stopped = False
-            with DSH_RUNS_LOCK:
-                run = DSH_RUNS.get(rid)
+            from kernel import server as _server
+            with _server.DSH_RUNS_LOCK:
+                run = _server.DSH_RUNS.get(rid)
                 if run and run.get("user") == user:
                     try:
                         run["proc"].kill(); stopped = True
@@ -237,8 +238,9 @@ def handle(handler, method, path, parsed):
 
         if path == "/api/dsh/tool":
             token = (handler.headers.get("X-KP-Bridge") or "").strip()
-            with DSH_TOKENS_LOCK:
-                rec = DSH_TOKENS.get(token)
+            from kernel import server as _server
+            with _server.DSH_TOKENS_LOCK:
+                rec = _server.DSH_TOKENS.get(token)
                 if not rec or rec.get("expires", 0) < time.time():
                     raise ProjectError("unauthorized", "DSH Bridge token 无效或已过期", 401)
                 user, module = rec.get("user"), rec.get("module")
@@ -250,9 +252,9 @@ def handle(handler, method, path, parsed):
             result = handler._ai_tool_execute(user, mod, tool, body.get("args") or {}, dry_run=bool(body.get("dry_run")))
             ui = result.get("ui") if isinstance(result, dict) else None
             if ui:
-                with DSH_TOKENS_LOCK:
-                    if token in DSH_TOKENS:
-                        DSH_TOKENS[token].setdefault("ui", []).append(ui)
+                with _server.DSH_TOKENS_LOCK:
+                    if token in _server.DSH_TOKENS:
+                        _server.DSH_TOKENS[token].setdefault("ui", []).append(ui)
             return handler._json(ok(result=result, module=mod, tool=tool))
 
         if path == "/api/ai/tools/execute":
