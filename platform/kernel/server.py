@@ -2664,102 +2664,10 @@ class Handler(BaseHTTPRequestHandler):
             return []
 
     def _ctrip_hotel_search_bs4(self, query, checkin="", checkout=""):
-        """Batch-load all public Ctrip hotel detail pages with one browser.
-
-        Search is only used to discover Ctrip hotel-detail URLs. Every hotel
-        candidate is then loaded from a public Ctrip page and parsed with BS4.
-        Candidates whose detail page cannot be loaded are excluded from the
-        result list and reported in ``skipped`` instead of appearing as
-        unqueryable cards.
-        """
-        q = str(query or "").strip()[:80]
-        if not q:
-            return {"results": [], "skipped": []}
-        list_rows = self._ctrip_hotel_list_bs4(q, checkin, checkout)
-        candidates = [{"id": x["id"], "title": x.get("name") or "", "url": "https://hotels.ctrip.com/hotels/%s.html" % x["id"],
-                       "listImage": x.get("listImage") or "", "listAddress": x.get("address") or ""}
-                      for x in list_rows if x.get("id")]
-        if not candidates:
-            return {"results": [], "skipped": []}
-        ci = str(checkin or "").strip()[:10] or datetime.now(TZ).strftime("%Y-%m-%d")
-        try:
-            co = str(checkout or "").strip()[:10] or (datetime.strptime(ci, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
-        except Exception:
-            co = ci
-        out, skipped = [], []
-        try:
-            from playwright.sync_api import sync_playwright
-            with sync_playwright() as pw:
-                browser = pw.chromium.launch(headless=True)
-                page = browser.new_page(viewport={"width": 1200, "height": 900})
-                for c in candidates:
-                    loaded = None
-                    attempts = [
-                        "https://m.ctrip.com/html5/hotel/hoteldetail/%s.html?checkin=%s&checkout=%s" % (c["id"], ci, co),
-                        "https://hotels.ctrip.com/hotels/detail/?hotelId=%s&checkIn=%s&checkOut=%s" % (c["id"], ci, co),
-                    ]
-                    for url in attempts:
-                        try:
-                            page.goto(url, wait_until="domcontentloaded", timeout=35000)
-                            page.wait_for_timeout(4200)
-                            html = page.content()
-                            if "hoteldetail" not in url:
-                                page.wait_for_timeout(800)
-                                html = page.content()
-                            soup = BeautifulSoup(html, "lxml")
-                            title = soup.title.get_text(" ", strip=True) if soup.title else ""
-                            if not title or ("预订" not in title and "酒店" not in title):
-                                continue
-                            name = title.split("预订")[0].replace("携程酒店-", "").replace("携程酒店", "").strip()
-                            name = re.sub(r"^[-—\s]+", "", name)
-                            images = []
-                            for img in soup.find_all("img"):
-                                src = img.get("src") or ""
-                                if ("1re6l12000f6dt7qd6354" in src or "W_1200_0" in src):
-                                    continue
-                                if "dimg04.c-ctrip.com" in src and src not in images:
-                                    images.append(src)
-                                if len(images) >= 3:
-                                    break
-                            text = soup.get_text(" ", strip=True)
-                            price, label = None, "未公开"
-                            for marker in ("预售套餐", "酒店套餐", "房型"):
-                                i = text.find(marker)
-                                if i < 0:
-                                    continue
-                                vals = []
-                                for mm in re.finditer(r"¥\s*([\d,]{3,7})", text[i:i + 4500]):
-                                    try:
-                                        v = int(mm.group(1).replace(",", ""))
-                                    except Exception:
-                                        continue
-                                    if 200 <= v <= 100000:
-                                        vals.append(v)
-                                if vals:
-                                    price = min(vals)
-                                    label = "公开套餐参考价" if marker != "房型" else "公开价格"
-                                    break
-                            geo = self._amap_geocode(name, q if q[:2] in name else "")
-                            loaded = {"id": c["id"], "name": name, "images": images or ([c.get("listImage")] if c.get("listImage") else []),
-                                      "price": price, "priceLabel": label, "url": url,
-                                      "checkin": ci, "checkout": co,
-                                      "lat": (geo or {}).get("lat"), "lon": (geo or {}).get("lng"),
-                                      "address": (geo or {}).get("address") or c.get("listAddress") or "",
-                                      "detailLoaded": True,
-                                      "status": "ok" if price else "no_public_price",
-                                      "source": "携程公开酒店详情（BS4）"}
-                            break
-                        except Exception:
-                            continue
-                    if loaded:
-                        out.append(loaded)
-                    else:
-                        skipped.append({"id": c["id"], "title": c["title"], "url": c["url"],
-                                        "reason": "公开详情页加载失败或不是酒店详情"})
-                browser.close()
-        except Exception as e:
-            return {"results": out, "skipped": skipped + [{"reason": str(e)[:200]}]}
-        return {"results": out, "skipped": skipped}
+        """Return only list metadata; detail/price is fetched lazily by the UI
+        for the currently visible page. This keeps a 9k-result search cheap."""
+        rows = self._ctrip_hotel_list_bs4(query, checkin, checkout)
+        return {"results": rows, "skipped": []}
 
     def _ctrip_hotel_detail(self, hotel_id, checkin="", checkout=""):
         """Render the public Ctrip hotel detail page, then use BeautifulSoup

@@ -508,7 +508,7 @@
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}, ai:{emoji:"🤖",name:"AI 助手"}};
   const TRANSPORT_MODES = [["train","🚄 高铁"],["flight","✈️ 飞机"],["coach","🚌 大巴"],["drive","🚗 自驾"],["taxi","🚕 打车"],["subway","🚇 地铁"],["walk","🚶 步行"],["unknown","— 未设置"]];
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", travelTab:"train", travelResults:[], travelBusy:false, travelTrainFilter:"all", travelTrainSort:"depart", travelRouteMeta:null, hotelDetailCache:{}, travelSkipped:[], travelHotelPage:1, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", travelTab:"train", travelResults:[], travelBusy:false, travelTrainFilter:"all", travelTrainSort:"depart", travelRouteMeta:null, hotelDetailCache:{}, travelSkipped:[], travelHotelPage:1, travelHotelDetails:{}, travelHotelLoadingIds:{}, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -991,46 +991,65 @@
       '<div class="dm-filter-line">' + chips + '<select class="dm-sort" id="train-sort"><option value="depart"' + (S.travelTrainSort === "depart" ? " selected" : "") + '>出发时间</option><option value="price"' + (S.travelTrainSort === "price" ? " selected" : "") + '>价格从低到高</option><option value="duration"' + (S.travelTrainSort === "duration" ? " selected" : "") + '>历时最短</option></select></div>' +
       '<div class="dm-train-cards">' + (cards || '<div class="empty dm-empty">这个时段没有车次</div>') + '</div>';
   }
-  function hotelDetail(h) { return h || null; }
+  function hotelDetailRow(h) { return S.travelHotelDetails[h.id] || null; }
   function renderHotelSearchResults() {
     const rows = S.travelResults || [];
     const box = $("#travel-results");
     if (!rows.length) {
-      box.innerHTML = '<div class="empty dm-empty">没有查询到可加载的酒店。<br><small>已跳过 ' + (S.travelSkipped || []).length + ' 个无效详情页</small></div>';
+      box.innerHTML = '<div class="empty dm-empty">没有查询到可加载的酒店。</div>';
       return;
     }
-    const withPrice = rows.filter(x => x.price).length;
     const pageSize = 6;
     const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
     S.travelHotelPage = Math.max(1, Math.min(totalPages, Number(S.travelHotelPage) || 1));
     const start = (S.travelHotelPage - 1) * pageSize;
+    const loaded = rows.filter(x => S.travelHotelDetails[x.id]).length;
     const cards = rows.slice(start, start + pageSize).map((h, local) => {
       const i = start + local;
-      const img = (h.images || [])[0];
-      const price = h.price;
-      const canAdd = Number(h.lat) && Number(h.lon);
+      const d = hotelDetailRow(h) || {};
+      const img = (d.images || [])[0] || h.listImage;
+      const price = d.price;
+      const pending = !hotelDetailRow(h);
+      const canAdd = d.lat && d.lon;
       return '<article class="dm-hotel-card" data-travel-hotel="' + i + '">' +
         '<div class="dm-hotel-cover' + (img ? ' has-img' : '') + '">' +
           (img ? '<img class="dm-hotel-photo" src="' + esc(img) + '" alt="" onerror="this.style.display=\'none\'">' : '<div class="dm-hotel-noimg">🏨</div>') +
           '<div class="dm-hotel-shade"></div>' +
-          '<span class="dm-hotel-city">' + esc(h.name ? (h.name.slice(0,2)) : "CTRIP") + '</span>' +
-          '<span class="dm-hotel-loaded">✓ 已加载公开详情</span>' +
-          (price ? '<span class="dm-hotel-price-tag">¥' + esc(price) + '<small>起</small></span>' : '<span class="dm-hotel-price-tag muted">价格待公开</span>') +
+          '<span class="dm-hotel-city">' + esc(h.name ? h.name.slice(0,2) : "酒店") + '</span>' +
+          '<span class="dm-hotel-loaded">' + (pending ? '正在读取公开详情…' : '✓ 已读取公开详情') + '</span>' +
+          (price ? '<span class="dm-hotel-price-tag">¥' + esc(price) + '<small>起</small></span>' : (pending ? '<span class="dm-hotel-price-tag muted">读取中…</span>' : '<span class="dm-hotel-price-tag muted">价格待公开</span>')) +
         '</div>' +
         '<div class="dm-hotel-body">' +
           '<h3>' + esc(h.name || "酒店") + '</h3>' +
-          '<div class="dm-hotel-loc">' + esc(h.address || h.displayName || "地址待补充") + '</div>' +
-          '<div class="dm-hotel-tags"><span>' + (price ? esc(h.priceLabel || "公开套餐价") : "房型价需登录") + '</span><span>' + (canAdd ? "坐标可用" : "坐标缺失") + '</span></div>' +
+          '<div class="dm-hotel-loc">' + esc(d.address || h.address || "地址待补充") + '</div>' +
+          '<div class="dm-hotel-tags"><span>' + (price ? esc(d.priceLabel || "公开套餐价") : (pending ? "载入中" : "房型价需登录")) + '</span><span>' + (canAdd ? "坐标可用" : (pending ? "等待详情" : "坐标缺失")) + '</span></div>' +
           '<div class="dm-hotel-actions">' +
-            '<button class="dm-hotel-add" data-add-hotel="' + i + '" ' + (canAdd ? '' : 'disabled') + '>' + (canAdd ? '＋ 加入地图' : '无法加入地图') + '</button>' +
-            (h.url ? '<a class="dm-hotel-link" href="' + esc(h.url) + '" target="_blank" rel="noreferrer">携程详情 ↗</a>' : '') +
+            '<button class="dm-hotel-add" data-add-hotel="' + i + '" ' + (canAdd ? '' : 'disabled') + '>' + (canAdd ? '＋ 加入地图' : (pending ? '详情读取中…' : '无法加入地图')) + '</button>' +
+            (d.url ? '<a class="dm-hotel-link" href="' + esc(d.url) + '" target="_blank" rel="noreferrer">携程详情 ↗</a>' : '') +
           '</div>' +
         '</div></article>';
     }).join("");
-    box.innerHTML = '<div class="dm-query-summary"><div><b>酒店</b><br><span>公开概述图 + 公开套餐价 · 已加载 ' + rows.length + ' 家 / 公开价 ' + withPrice + ' 家</span></div><div><span>' + esc(S.travelHotelQuery || "") + '</span></div></div>' +
-      ((S.travelSkipped || []).length ? '<div class="note">已自动跳过 ' + S.travelSkipped.length + ' 个无法读取的公开详情页（不给用户展示不可用卡片）。</div>' : '') +
+    box.innerHTML = '<div class="dm-query-summary"><div><b>酒店</b><br><span>公开列表与概述图 · 已读取详情 ' + loaded + ' / ' + rows.length + ' 家</span></div><div><span>' + esc(S.travelHotelQuery || "") + '</span></div></div>' +
       '<div class="dm-hotel-grid">' + cards + '</div>' +
       '<div class="dm-pager"><button class="dm-page-btn" data-hotel-page="' + (S.travelHotelPage - 1) + '" ' + (S.travelHotelPage <= 1 ? 'disabled' : '') + '>← 上一页</button><span>第 ' + S.travelHotelPage + ' / ' + totalPages + ' 页 · 当前公开列表 ' + rows.length + ' 家</span><button class="dm-page-btn" data-hotel-page="' + (S.travelHotelPage + 1) + '" ' + (S.travelHotelPage >= totalPages ? 'disabled' : '') + '>下一页 →</button></div>';
+  }
+  async function loadHotelPageDetails() {
+    const rows = S.travelResults || [];
+    const pageSize = 6;
+    const start = (S.travelHotelPage - 1) * pageSize;
+    const pageRows = rows.slice(start, start + pageSize);
+    const pending = pageRows.filter(h => !S.travelHotelDetails[h.id] && !S.travelHotelLoadingIds[h.id]);
+    for (const h of pending) {
+      S.travelHotelLoadingIds[h.id] = true;
+      try {
+        const ci = S.transportDate || new Date().toISOString().slice(0,10);
+        const coDate = new Date(ci + "T00:00:00"); coDate.setDate(coDate.getDate() + 1);
+        const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"hotel_detail", id:h.id, checkin:ci, checkout:coDate.toISOString().slice(0,10)}).toString());
+        if (j.detail) S.travelHotelDetails[h.id] = j.detail;
+      } catch (e) { S.travelHotelDetails[h.id] = {error: e.message}; }
+      delete S.travelHotelLoadingIds[h.id];
+      renderHotelSearchResults();
+    }
   }
   async function searchTravel() {
     if (S.travelBusy) return; S.travelBusy = true;
@@ -1054,7 +1073,9 @@
         S.travelResults = (j.results || []).filter(x => x && !x.error);
         S.travelSkipped = j.skipped || [];
         S.travelHotelPage = 1;
+        S.travelHotelDetails = {};
         renderHotelSearchResults();
+        loadHotelPageDetails();
       }
     } catch (e) { box.innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>'; }
     finally { S.travelBusy = false; }
@@ -1085,7 +1106,7 @@
     const train = e.target.closest("[data-train-no]");
     if (train) { showTrainStops(train.dataset.trainNo); return; }
     const pageBtn = e.target.closest("[data-hotel-page]");
-    if (pageBtn) { S.travelHotelPage = Number(pageBtn.dataset.hotelPage) || 1; renderHotelSearchResults(); return; }
+    if (pageBtn) { S.travelHotelPage = Number(pageBtn.dataset.hotelPage) || 1; renderHotelSearchResults(); loadHotelPageDetails(); return; }
     const detailBtn = e.target.closest("[data-hotel-detail]");
     if (detailBtn) {
       e.preventDefault(); e.stopPropagation();
