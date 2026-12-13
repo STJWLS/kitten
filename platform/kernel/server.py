@@ -1775,6 +1775,7 @@ class Handler(BaseHTTPRequestHandler):
             lines.append("你可以在当前应用内联网检索公开网页；请从工具清单中寻找联网搜索类工具，并且只在当前模块内使用。")
             lines.append("创建路线时，legs 字段表示相邻站点之间的交通方式；高铁、飞机、大巴等班次信息应先使用工具清单里的交通检索工具在线获取，再把选中的结果写入 detail。")
             lines.append("用户会用自然语言描述需求（例如「请你帮我查一下……」「帮我对比……」），不要要求用户指定工具名；你自行从清单选择工具并执行。")
+            lines.append("AI 写出的地点评论/路线评论会标记为 AI 助手，不会冒充用户本人；不要以用户口吻发言。")
             lines.append("不要声称使用了清单外的工具；不要直接修改 data 文件。")
             return "\n".join(lines)
         lines = ["你可以调用平台模块桥来完成当前模块的事务（这是唯一允许的模块写操作方式，不要直接修改 data 文件）：",
@@ -3143,7 +3144,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if name == "date_map_comment_place":
                 p = _dm_place(args)
-                data = _dm_do("comment", {"placeId": p.get("id"), "text": args.get("text")})
+                data = _dm_do("comment", {"placeId": p.get("id"), "text": args.get("text"), "as_ai": True})
                 return {"commented": p.get("name"), "comments": len(next(x for x in data.get("places") or [] if x.get("id") == p.get("id")).get("comments") or []),
                         "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
 
@@ -3183,7 +3184,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if name == "date_map_comment_route":
                 r = _dm_route(args)
-                data = _dm_do("comment_route", {"routeId": r.get("id"), "text": args.get("text")})
+                data = _dm_do("comment_route", {"routeId": r.get("id"), "text": args.get("text"), "as_ai": True})
                 return {"commented": r.get("name"), "comments": len(r.get("comments") or []) + 1,
                         "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
 

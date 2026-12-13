@@ -180,6 +180,10 @@ class Project(JsonDocProject):
         if user not in parts:
             parts.append(user)
 
+    def _comment_row(self, user, text, as_ai=False):
+        return {"id": _sid("c" if not as_ai else "ai"), "user": ("ai" if as_ai else user),
+                "authorType": ("ai" if as_ai else "user"), "text": text, "at": now_iso()}
+
     def _notify_route(self, route, actor, text):
         targets = [u for u in (route.get("participants") or []) if u in USERS and u != actor]
         for u in targets:
@@ -311,12 +315,12 @@ class Project(JsonDocProject):
             text = str(payload.get("text") or "").strip()[:400]
             if not text:
                 raise ProjectError("bad_request", "评论不能为空", 400)
-            p.setdefault("comments", []).append({
-                "id": _sid("c"), "user": user, "text": text, "at": now_iso(),
-            })
-            self._notify(p, user, "date-map_comment", "心动坐标 · 新评论",
-                         "%s 评论了「%s」：%s" % (user, p.get("name"), text[:80]))
-            self._join(p, user)
+            as_ai = bool(payload.get("as_ai"))
+            p.setdefault("comments", []).append(self._comment_row(user, text, as_ai))
+            if not as_ai:
+                self._notify(p, user, "date-map_comment", "心动坐标 · 新评论",
+                             "%s 评论了「%s」：%s" % (user, p.get("name"), text[:80]))
+                self._join(p, user)
             return data
 
         if action == "delete_comment":
@@ -478,11 +482,11 @@ class Project(JsonDocProject):
             text = str(payload.get("text") or "").strip()[:400]
             if not text:
                 raise ProjectError("bad_request", "评论不能为空", 400)
-            r.setdefault("comments", []).append({
-                "id": _sid("rc"), "user": user, "text": text, "at": now_iso(),
-            })
-            self._notify_route(r, user, text)
-            self._join_route(r, user)
+            as_ai = bool(payload.get("as_ai"))
+            r.setdefault("comments", []).append(self._comment_row(user, text, as_ai))
+            if not as_ai:
+                self._notify_route(r, user, text)
+                self._join_route(r, user)
             return data
 
         if action == "delete_route_comment":
