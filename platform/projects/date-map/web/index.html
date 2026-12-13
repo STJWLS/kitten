@@ -170,8 +170,7 @@
   .dm-hotel-price-tag small { font:400 8px var(--sans); margin-left:2px; }
   .dm-hotel-price-tag.muted { font:600 9px var(--sans); opacity:.92; }
   .dm-hotel-body { padding:10px 11px 11px; }
-  .dm-hotel-kicker { font:600 8px var(--sans); letter-spacing:.1em; color:#b2969a; }
-  .dm-hotel-body h3 { font-family:var(--serif); font-size:15px; line-height:1.3; color:#553840; margin:4px 0 3px; }
+  .dm-hotel-body h3 { font-family:var(--serif); font-size:17px; line-height:1.28; color:#4f333c; margin:1px 0 4px; letter-spacing:.01em; }
   .dm-hotel-loc { font-size:9px; color:#9e8387; line-height:1.45; min-height:13px; }
   .dm-hotel-tags { display:flex; gap:5px; flex-wrap:wrap; margin:7px 0 9px; }
   .dm-hotel-tags span { font-size:8px; border:1px solid #ecd9cf; background:#fff8f2; color:#a07f72; border-radius:999px; padding:2px 6px; }
@@ -478,7 +477,7 @@
 <div class="modal hidden" id="travel-modal">
   <div class="modal-box dm-modal-box">
     <div class="modal-head dm-modal-head">
-      <div><h2>携程 · 行程与酒店</h2><div class="sub">公开页面 · BS4 解析 · 无需登录 · 高铁与酒店统一查询</div></div>
+      <div><h2>携程 · 行程与酒店</h2><div class="sub">携程公开页面 · 无需登录 · 高铁与酒店统一查询</div></div>
       <button class="dm-modal-close" data-close="travel-modal">×</button>
     </div>
     <div class="dm-modal-body">
@@ -1010,7 +1009,6 @@
           (price ? '<span class="dm-hotel-price-tag">¥' + esc(price) + '<small>起</small></span>' : '<span class="dm-hotel-price-tag muted">价格待公开</span>') +
         '</div>' +
         '<div class="dm-hotel-body">' +
-          '<div class="dm-hotel-kicker">携程公开酒店 · BS4</div>' +
           '<h3>' + esc(h.name || "酒店") + '</h3>' +
           '<div class="dm-hotel-loc">' + esc(h.address || h.displayName || "地址待补充") + '</div>' +
           '<div class="dm-hotel-tags"><span>' + (price ? esc(h.priceLabel || "公开套餐价") : "房型价需登录") + '</span><span>' + (canAdd ? "坐标可用" : "坐标缺失") + '</span></div>' +
@@ -1020,7 +1018,7 @@
           '</div>' +
         '</div></article>';
     }).join("");
-    box.innerHTML = '<div class="dm-query-summary"><div><b>酒店 · BS4 批量详情</b><br><span>公开概述图 + 公开套餐价 · 成功 ' + rows.length + ' 家 / 公开价 ' + withPrice + ' 家</span></div><div><span>' + esc(S.travelHotelQuery || "") + '</span></div></div>' +
+    box.innerHTML = '<div class="dm-query-summary"><div><b>酒店</b><br><span>公开概述图 + 公开套餐价 · 已加载 ' + rows.length + ' 家 / 公开价 ' + withPrice + ' 家</span></div><div><span>' + esc(S.travelHotelQuery || "") + '</span></div></div>' +
       ((S.travelSkipped || []).length ? '<div class="note">已自动跳过 ' + S.travelSkipped.length + ' 个无法读取的公开详情页（不给用户展示不可用卡片）。</div>' : '') +
       '<div class="dm-hotel-grid">' + cards + '</div>';
   }

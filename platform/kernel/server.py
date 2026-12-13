@@ -2600,68 +2600,66 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def _ctrip_hotel_list_bs4(self, query, checkin="", checkout=""):
-        """Get the hotel list itself from a public Ctrip hotel-list page,
-        using BeautifulSoup. Search-engine results are used only to locate
-        the Ctrip city list URL, never as the hotel data source.
+        """Get the hotel list from a public Ctrip mobile list page via BS4.
+
+        The PC list page only SSR-renders five promoted cards. Ctrip's public
+        mobile SEO list page (`m.ctrip.com/webapp/hotel/<cityId>`) renders the
+        actual current page of hotels (13 cards in practice), so that is the
+        list source. Search is used only to resolve the city id.
         """
         q = str(query or "").strip()[:80]
         if not q:
             return []
         city = q[:2]
-        list_url = ""
+        city_id = ""
         try:
             for qq in ("携程酒店 %s" % city, "携程酒店 %s" % q):
-                for h in self._web_search_results(qq, 10):
+                for h in self._web_search_results(qq, 12):
                     u = str(h.get("url") or "") if isinstance(h, dict) else ""
                     if "hotels.ctrip.com/hotels/list" in u:
-                        list_url = u
-                        break
-                if list_url:
+                        qm = re.search(r"[?&]city=(\d+)", u)
+                        if qm:
+                            city_id = qm.group(1)
+                            break
+                if city_id:
                     break
-            if not list_url:
+            if not city_id:
                 return []
-            # Use the public Ctrip list page's city/option parameters, but
-            # replace the date range with the dates requested by the UI.
-            parsed = urlparse(list_url)
-            qs = parse_qs(parsed.query)
-            qs["checkin"] = [str(checkin or datetime.now(TZ).strftime("%Y-%m-%d"))[:10]]
-            qs["checkout"] = [str(checkout or "")[:10] or (datetime.strptime(qs["checkin"][0], "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")]
-            url = parsed._replace(query=urlencode({k: v[0] for k, v in qs.items()})).geturl()
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36", "Accept-Language": "zh-CN"})
+            url = "https://m.ctrip.com/webapp/hotel/%s" % city_id
+            # The mobile SSR page serves the full 13-card list only to a
+            # mobile UA; a desktop UA gets an empty shell.
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", "Accept-Language": "zh-CN"})
             with urllib.request.urlopen(req, timeout=25) as r:
-                raw = r.read(1500000).decode("utf-8", "replace")
+                raw = r.read(1800000).decode("utf-8", "replace")
             soup = BeautifulSoup(raw, "lxml")
-            cards = soup.select(".hotel-card")
             out = []
             seen = set()
-            for card in cards:
-                hid = card.get("id") or ""
-                name_el = card.select_one(".hotelName")
-                if not hid or not name_el:
+            for card in soup.select(".hotel-card"):
+                try:
+                    exp = unescape(card.get("data-exposure") or "")
+                    data = json.loads(exp).get("data") or {}
+                    hid = str(data.get("masterhotelid") or "")
+                    name = data.get("hotelName") or data.get("hotelname") or ""
+                    if not hid or not name or hid in seen:
+                        continue
+                    seen.add(hid)
+                    image = ""
+                    for img in card.select("img"):
+                        src = img.get("src") or ""
+                        if "dimg04.c-ctrip.com" in src and "1re6l12000f6dt7qd6354" not in src and "W_1200_0" not in src:
+                            image = src
+                            break
+                    card_text = card.get_text(" ", strip=True)
+                    out.append({"id": hid, "name": name, "listImage": image,
+                                "address": card_text[:240], "listUrl": url})
+                except Exception:
                     continue
-                name = name_el.get_text(" ", strip=True)
-                if not name or hid in seen:
-                    continue
-                seen.add(hid)
-                image = ""
-                for img in card.select("img"):
-                    src = img.get("src") or ""
-                    if "dimg04.c-ctrip.com" in src and "1re6l12000f6dt7qd6354" not in src and "W_1200_0" not in src:
-                        image = src
-                        break
-                addr = card.select_one(".position-desc")
-                out.append({"id": hid, "name": name,
-                            "listImage": image,
-                            "address": addr.get_text(" ", strip=True) if addr else "",
-                            "listUrl": url})
-            # Area/landmark keyword filtering; keep the city list if the
-            # keyword is just the city and no finer match is available.
+            # Keep the full city page rather than shrinking the list to a
+            # handful of name matches; put keyword matches first.
             rest = q.replace(city, "", 1).strip()
             if rest and out:
-                matched = [x for x in out if rest in (x.get("name","") + " " + x.get("address",""))]
-                if matched:
-                    out = matched
-            return out[:12]
+                out.sort(key=lambda x: 0 if rest in (x.get("name", "") + " " + x.get("address", "")) else 1)
+            return out[:20]
         except Exception:
             return []
 
