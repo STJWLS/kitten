@@ -23,8 +23,8 @@
   .dm-page { max-width: 1240px; padding: 20px 22px 36px; gap: 15px; }
   .dm-hero {
     position: relative; overflow: hidden;
-    display: flex; justify-content: space-between; align-items: flex-end; gap: 22px;
-    padding: 24px 28px; border-radius: 22px; border: 1px solid #efd9d5;
+    display: block;
+    padding: 18px 20px 20px; border-radius: 18px; border: 1px solid #efd9d5;
     background:
       radial-gradient(420px 220px at 92% 12%, rgba(191,95,120,.22), transparent 70%),
       radial-gradient(300px 180px at 6% 100%, rgba(217,164,65,.16), transparent 70%),
@@ -42,7 +42,9 @@
     font-size: clamp(30px, 4.2vw, 48px); letter-spacing: .08em; color: #5a3038; font-weight: 800;
   }
   .dm-hero p { margin: 0; max-width: 560px; font-size: 13px; line-height: 1.8; color: #866d70; }
-  .dm-hero-stats { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; position: relative; z-index: 1; }
+  .dm-hero .section-head { margin-bottom: 12px; position: relative; z-index: 1; }
+  .dm-hero .section-head h2 { font-family: "Songti SC", "STSong", "SimSun", serif; font-size: 22px; color: #5a3038; letter-spacing: .06em; }
+  .dm-hero-stats { position: relative; z-index: 1; }
   .dm-stat {
     min-width: 92px; padding: 10px 13px; border: 1px solid rgba(191,95,120,.18);
     border-radius: 14px; background: rgba(255,255,255,.58); backdrop-filter: blur(8px);
@@ -214,31 +216,31 @@
 <body data-project="date-map">
 <main class="page dm-page">
   <section class="section dm-hero">
-    <div>
-      <div class="dm-kicker">DATE MAP · 一起去哪里</div>
-      <div class="dm-title">心动坐标</div>
-      <p>把「去哪约会」变成一张可以一起改的地图：选点、打分、写下真实感受，再排一条属于你们的路线。</p>
+    <div class="section-head">
+      <h2>心动坐标</h2>
+      <span class="hint">把「去哪约会」变成一张可以一起改的地图：选点、打分、写评论、排路线；路线全员可见、可评论，并支持共同编辑。</span>
+      <div class="actions"><span class="chip">DATE MAP · 一起去哪里</span></div>
     </div>
-    <div class="dm-hero-stats" id="hero-stats">
-      <div class="dm-stat"><b>—</b><span>地点</span></div>
-      <div class="dm-stat"><b>—</b><span>我们评分</span></div>
-      <div class="dm-stat"><b>—</b><span>路线</span></div>
+    <div class="grid three dm-hero-stats" id="hero-stats">
+      <div class="stat"><div class="k">地点</div><div class="v">—</div></div>
+      <div class="stat"><div class="k">我们评分</div><div class="v">—</div></div>
+      <div class="stat"><div class="k">路线</div><div class="v">—</div></div>
     </div>
   </section>
 
   <div class="dm-main">
-    <section class="dm-map-card">
+    <section class="section dm-map-card">
       <div class="dm-map-top" id="map-top">
-        <button class="dm-filter active" data-cat="全部">全部</button>
-        <button class="dm-filter" data-cat="街景散步">散步</button>
-        <button class="dm-filter" data-cat="咖啡小店">咖啡</button>
-        <button class="dm-filter" data-cat="看展">看展</button>
-        <button class="dm-filter" data-cat="公园绿地">公园</button>
-        <button class="dm-filter" data-cat="夜晚小吃">夜宵</button>
+        <button class="btn soft sm dm-filter active" data-cat="全部">全部</button>
+        <button class="btn soft sm dm-filter" data-cat="街景散步">散步</button>
+        <button class="btn soft sm dm-filter" data-cat="咖啡小店">咖啡</button>
+        <button class="btn soft sm dm-filter" data-cat="看展">看展</button>
+        <button class="btn soft sm dm-filter" data-cat="公园绿地">公园</button>
+        <button class="btn soft sm dm-filter" data-cat="夜晚小吃">夜宵</button>
         <span class="spacer"></span>
         <span class="dm-mini">点击地图选点</span>
-        <input class="dm-search" id="place-search" placeholder="搜索地点…" autocomplete="off">
-        <button class="dm-add-btn" id="add-place-btn">＋ 添加地点</button>
+        <input class="input dm-search" id="place-search" placeholder="搜索地点…" autocomplete="off">
+        <button class="btn primary sm dm-add-btn" id="add-place-btn">＋ 添加地点</button>
       </div>
       <div class="dm-map-wrap">
         <div id="map"></div>
@@ -246,10 +248,10 @@
       </div>
     </section>
 
-    <aside class="dm-side">
-      <div class="dm-side-tabs" id="side-tabs">
-        <button class="dm-side-tab active" data-tab="places">地点</button>
-        <button class="dm-side-tab" data-tab="routes">路线</button>
+    <aside class="section dm-side">
+      <div class="tabs dm-side-tabs" id="side-tabs">
+        <button class="tab dm-side-tab active" data-tab="places">地点</button>
+        <button class="tab dm-side-tab" data-tab="routes">路线</button>
       </div>
       <div class="dm-side-body" id="side-body">
         <div id="places-panel"></div>
@@ -262,20 +264,20 @@
 <!-- 添加地点 -->
 <div class="modal hidden" id="add-modal">
   <div class="modal-box dm-modal-box">
-    <div class="dm-modal-head">
+    <div class="modal-head dm-modal-head">
       <div><h2>在地图上放下一个坐标</h2><div class="sub">先点地图选位置，再补上名字和一句推荐理由。</div></div>
       <button class="dm-modal-close" data-close="add-modal">×</button>
     </div>
     <div class="dm-modal-body">
       <form class="dm-form" id="add-form">
         <div class="dm-coords" id="add-coords">未选择坐标</div>
-        <div class="dm-field"><label>地点名称</label><input name="name" maxlength="80" placeholder="例如：武康路拐角的咖啡店" required></div>
-        <div class="dm-field"><label>类别</label><select name="category" id="add-category">
+        <div class="dm-field"><label>地点名称</label><input class="input" name="name" maxlength="80" placeholder="例如：武康路拐角的咖啡店" required></div>
+        <div class="dm-field"><label>类别</label><select class="select" name="category" id="add-category">
           <option value="街景散步">🌿 街景散步</option><option value="咖啡小店">☕ 咖啡小店</option><option value="看展">🖼️ 看展</option><option value="公园绿地">🧺 公园绿地</option><option value="老建筑">🏛️ 老建筑</option><option value="夜晚小吃">🍢 夜晚小吃</option><option value="甜点">🍰 甜点</option><option value="其他">📍 其他</option>
         </select></div>
-        <div class="dm-field"><label>地址 / 怎么找到</label><input name="address" maxlength="160" placeholder="写清地铁站、门牌或导航关键词"></div>
-        <div class="dm-field"><label>推荐理由</label><textarea name="note" maxlength="500" placeholder="适合什么时候去？人多不多？有什么必点？"></textarea></div>
-        <div class="dm-form-actions"><button type="button" class="dm-btn-ghost" data-close="add-modal">取消</button><button type="submit" class="dm-btn-primary" id="add-submit">保存地点</button></div>
+        <div class="dm-field"><label>地址 / 怎么找到</label><input class="input" name="address" maxlength="160" placeholder="写清地铁站、门牌或导航关键词"></div>
+        <div class="dm-field"><label>推荐理由</label><textarea class="input" name="note" maxlength="500" placeholder="适合什么时候去？人多不多？有什么必点？"></textarea></div>
+        <div class="dm-form-actions"><button type="button" class="btn ghost dm-btn-ghost" data-close="add-modal">取消</button><button type="submit" class="btn primary dm-btn-primary" id="add-submit">保存地点</button></div>
       </form>
     </div>
   </div>
@@ -284,7 +286,7 @@
 <!-- 地点详情 -->
 <div class="modal hidden" id="detail-modal">
   <div class="modal-box dm-modal-box">
-    <div class="dm-modal-head" id="detail-head"></div>
+    <div class="modal-head dm-modal-head" id="detail-head"></div>
     <div class="dm-modal-body" id="detail-body"></div>
   </div>
 </div>
@@ -293,7 +295,7 @@
 <!-- 路线详情 -->
 <div class="modal hidden" id="route-modal">
   <div class="modal-box dm-modal-box">
-    <div class="dm-modal-head" id="route-head"></div>
+    <div class="modal-head dm-modal-head" id="route-head"></div>
     <div class="dm-modal-body" id="route-body"></div>
   </div>
 </div>
@@ -434,18 +436,18 @@
   }
   function renderStats() {
     const places = S.data.places || [];
-    $("#hero-stats").innerHTML = '<div class="dm-stat"><b>' + places.length + '</b><span>地点</span></div>' +
-      '<div class="dm-stat"><b>' + avgOurRating(places) + '</b><span>我们评分</span></div>' +
-      '<div class="dm-stat"><b>' + (S.savedRoutes||[]).length + '</b><span>路线</span></div>';
+    $("#hero-stats").innerHTML = '<div class="stat"><div class="k">地点</div><div class="v">' + places.length + '</div></div>' +
+      '<div class="stat"><div class="k">我们评分</div><div class="v">' + avgOurRating(places) + '</div></div>' +
+      '<div class="stat"><div class="k">路线</div><div class="v">' + (S.savedRoutes||[]).length + '</div></div>';
   }
   function renderPlaces() {
     const places = filteredPlaces();
     const el = $("#places-panel");
     const head = '<div class="dm-side-head"><span class="k">' + (S.filter === "全部" ? "全部地点" : esc(S.filter)) + ' · ' + places.length + '</span><span class="dm-user-chip">' + (S.me ? userLabel(S.me) : "正在识别身份…") + '</span></div>';
-    if (!places.length) { el.innerHTML = head + '<div class="dm-empty"><b>♡</b>还没有符合条件的地点<br>点地图放一个你们的私藏坐标吧</div>'; return; }
-    el.innerHTML = head + places.map((p, i) => {
+    if (!places.length) { el.innerHTML = head + '<div class="empty dm-empty"><b>♡</b>还没有符合条件的地点<br>点地图放一个你们的私藏坐标吧</div>'; return; }
+    el.innerHTML = head + '<div class="list">' + places.map((p, i) => {
       const ours = p.ratingCount ? p.ratingAvg + " <span style=\"color:#bca6a4;font-size:9px\">(" + p.ratingCount + ")</span>" : '<span style="color:#c7b3b2;font-size:9px">待打分</span>';
-      return '<article class="dm-place-card' + (S.selected===p.id?' selected':'') + '" data-place="' + esc(p.id) + '">' +
+      return '<article class="row dm-place-card' + (S.selected===p.id?' selected':'') + '" data-place="' + esc(p.id) + '">' +
         '<div class="dm-place-ico" style="background:' + catColor(p.category) + '18">' + catEmoji(p.category) + '</div>' +
         '<div class="dm-place-main"><div class="dm-place-name">' + esc(p.name) + '</div><div class="dm-place-sub">' + esc(p.address || p.note || "还没有补充位置说明") + '</div>' +
         '<div class="dm-place-meta"><span class="dm-tag">' + esc(p.category) + '</span><span class="dm-own-rating">我们 ' + ours + '</span></div></div>' +
@@ -462,7 +464,7 @@
     const canEdit = !editing || !!editing.canEdit;
     const stops = routeTown();
     let total = 0; for (let i=1;i<stops.length;i++) total += dist(stops[i-1], stops[i]);
-    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 大众点评 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div>' + (canEdit ? '<div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div>' : '') + '</div>').join("") : '<div class="dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
+    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 大众点评 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div>' + (canEdit ? '<div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div>' : '') + '</div>').join("") : '<div class="empty dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
     let saveHtml = '';
     if (stops.length) {
       const other = S.me === 'kitten' ? 'puppy' : 'kitten';
@@ -472,18 +474,18 @@
         : '步行约 <b>' + km.toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(km/4.8*60)) + ' 分钟 · 按步行距离粗算</span>';
       saveHtml = '<div class="dm-route-total">' + travel + '</div>' +
         (canEdit ? '<label class="dm-route-shared"><input type="checkbox" id="route-shared" ' + (S.routeShared ? 'checked' : '') + '> 允许 ' + esc(other) + ' 一起编辑这条路线</label>' : '<div class="dm-route-readonly">这是一条只读路线，只有创建者可以修改</div>') +
-        '<div class="dm-route-save"><input id="route-name" maxlength="60" placeholder="给这条路线起个名字" value="' + esc(S.draftName || "") + '"><button class="dm-btn-primary" id="save-route" ' + (canEdit ? '' : 'disabled') + '>' + (editing ? '更新路线' : '保存路线') + '</button></div>';
+        '<div class="dm-route-save"><input class="input" id="route-name" maxlength="60" placeholder="给这条路线起个名字" value="' + esc(S.draftName || "") + '"><button class="btn primary dm-btn-primary" id="save-route" ' + (canEdit ? '' : 'disabled') + '>' + (editing ? '更新路线' : '保存路线') + '</button></div>';
       if (editing) saveHtml += '<div class="dm-route-readonly">正在编辑「' + esc(editing.name) + '」 · ' + (editing.canEdit ? '可保存修改' : '只读') + '</div>';
     }
-    const savedHtml = S.savedRoutes.length ? S.savedRoutes.map(r => {
+    const savedHtml = '<div class="list">' + (S.savedRoutes.length ? S.savedRoutes.map(r => {
       const owner = userLabel(r.owner);
       const badge = r.editableByAll ? '<span class="dm-route-badge">共同编辑</span>' : '<span class="dm-route-badge private">仅本人编辑</span>';
       const del = r.isOwner ? '<span class="dm-saved-del" data-del-route="' + esc(r.id) + '">删除</span>' : '';
       const stopsText = (r.placeIds||[]).map(id => { const p=placeById(id); return p?p.name:"?"; }).join(" → ");
-      return '<div class="dm-saved-route" data-load-route="' + esc(r.id) + '"><div class="dm-route-card-top"><b>' + esc(r.name) + '</b>' + badge + del + '</div><span class="meta">由 ' + owner + ' · ' + (r.placeIds||[]).length + ' 站 · ' + fmtTime(r.updatedAt) + '</span><span class="meta">' + esc(stopsText) + '</span><div class="dm-comment-line"><button class="dm-comment-btn" data-route-comment="' + esc(r.id) + '">💬 ' + (r.commentCount||0) + ' 条评论</button><span class="dm-comment-count">点击卡片载入' + (r.canEdit ? ' / 可编辑' : ' / 只读') + '</span></div></div>';
-    }).join("") : '<div class="dm-empty" style="padding:18px 8px">还没有人保存路线，做第一个吧</div>';
+      return '<div class="row dm-saved-route" data-load-route="' + esc(r.id) + '"><div class="dm-route-card-top"><b>' + esc(r.name) + '</b>' + badge + del + '</div><span class="meta">由 ' + owner + ' · ' + (r.placeIds||[]).length + ' 站 · ' + fmtTime(r.updatedAt) + '</span><span class="meta">' + esc(stopsText) + '</span><div class="dm-comment-line"><button class="dm-comment-btn" data-route-comment="' + esc(r.id) + '">💬 ' + (r.commentCount||0) + ' 条评论</button><span class="dm-comment-count">点击卡片载入' + (r.canEdit ? ' / 可编辑' : ' / 只读') + '</span></div></div>';
+    }).join("") : '<div class="empty dm-empty" style="padding:18px 8px">还没有人保存路线，做第一个吧</div>') + '</div>';
     el.innerHTML = '<div class="dm-side-head"><span class="k">路线 · ' + stops.length + ' 站' + (editing ? ' · 编辑中' : '') + '</span><button class="link" id="clear-route">清空</button></div>' + draftHtml + saveHtml +
-      '<div class="dm-section-label">大家保存的路线</div>' + savedHtml + (stops.length ? '<button class="dm-btn-ghost" id="load-default" style="margin-top:9px;width:100%">＋ 从地点列表继续加站</button>' : "");
+      '<div class="dm-section-label">大家保存的路线</div>' + savedHtml + (stops.length ? '<button class="btn ghost dm-btn-ghost" id="load-default" style="margin-top:9px;width:100%">＋ 从地点列表继续加站</button>' : "");
   }
   function renderAll() {
     renderStats(); renderPlaces(); renderRoutes(); renderMap(); renderDetailIfOpen(); renderRouteDetailIfOpen();
@@ -496,8 +498,8 @@
     const ours = p.ratingCount ? p.ratingAvg : "—";
     const head = '<div><h2>' + catEmoji(p.category) + ' ' + esc(p.name) + '</h2><div class="sub">' + esc(p.address || "位置由大家补充") + ' · ' + esc(p.category) + ' · 由 ' + userLabel(p.createdBy) + ' 添加</div></div><button class="dm-modal-close" data-close="detail-modal">×</button>';
     $("#detail-head").innerHTML = head;
-    const reviews = (dp.reviews || []).slice(0,3).map(r => '<div class="dm-review"><div class="dm-review-top"><span class="au">' + esc(r.author) + '</span><span class="st">' + stars(r.rating) + '</span><span class="lk">♡ ' + (r.likes||0) + '</span></div><div class="dm-review-txt">' + esc(r.text) + '</div></div>').join("") || '<div class="dm-empty" style="padding:10px 0">暂无热门评论，刷新一下试试</div>';
-    const comments = (p.comments || []).slice().reverse().map(c => '<div class="dm-comment"><div class="dm-comment-top"><b>' + esc(userLabel(c.user)) + '</b><span>' + fmtTime(c.at) + '</span></div><div class="dm-comment-text">' + esc(c.text) + '</div></div>').join("") || '<div class="dm-empty" style="padding:10px 0">还没有人写评论，做第一个吧</div>';
+    const reviews = (dp.reviews || []).slice(0,3).map(r => '<div class="dm-review"><div class="dm-review-top"><span class="au">' + esc(r.author) + '</span><span class="st">' + stars(r.rating) + '</span><span class="lk">♡ ' + (r.likes||0) + '</span></div><div class="dm-review-txt">' + esc(r.text) + '</div></div>').join("") || '<div class="empty dm-empty" style="padding:10px 0">暂无热门评论，刷新一下试试</div>';
+    const comments = (p.comments || []).slice().reverse().map(c => '<div class="dm-comment"><div class="dm-comment-top"><b>' + esc(userLabel(c.user)) + '</b><span>' + fmtTime(c.at) + '</span></div><div class="dm-comment-text">' + esc(c.text) + '</div></div>').join("") || '<div class="empty dm-empty" style="padding:10px 0">还没有人写评论，做第一个吧</div>';
     const starHtml = [1,2,3,4,5].map(i => '<button class="dm-star ' + (Number(p.myRating)>=i?'on':'') + '" data-star="' + i + '" title="' + i + ' 分">★</button>').join("");
     const canDelete = p.createdBy === S.me;
     $("#detail-body").innerHTML =
@@ -506,8 +508,8 @@
       '<div class="dm-section-label">我们的评分</div>' +
       '<div class="dm-our-row"><div><div class="dm-our-score">' + ours + '<small> /5</small></div><div class="dm-our-meta"><div>' + (p.ratingCount ? p.ratingCount + ' 人打过分' : '还没有人打分') + ' · ' + (p.participantCount||1) + ' 人参与过这个点</div></div></div><div style="margin-left:auto;text-align:right"><div class="dm-stars">' + starHtml + '</div><button class="dm-rating-clear" data-star="0">给 0 分</button></div></div>' +
       '<div class="dm-section-label">我们的评论 · ' + (p.commentCount||0) + '</div>' + comments +
-      '<div class="dm-comment-form"><input id="comment-input" maxlength="400" placeholder="写下你们的真实体验…"><button class="dm-btn-primary" id="send-comment">发送</button></div>' +
-      '<div class="dm-detail-actions"><button class="dm-btn-primary" id="detail-add-route">＋ 加入路线</button>' + (canDelete ? '<button class="dm-btn-ghost" id="delete-place">删除这个地点</button>' : '') + '</div>';
+      '<div class="dm-comment-form"><input class="input" id="comment-input" maxlength="400" placeholder="写下你们的真实体验…"><button class="btn primary dm-btn-primary" id="send-comment">发送</button></div>' +
+      '<div class="dm-detail-actions"><button class="btn primary dm-btn-primary" id="detail-add-route">＋ 加入路线</button>' + (canDelete ? '<button class="btn ghost dm-btn-ghost" id="delete-place">删除这个地点</button>' : '') + '</div>';
     $("#detail-modal").classList.remove("hidden");
   }
   function renderDetailIfOpen() {
@@ -525,8 +527,8 @@
     let total = 0; for (let i=1;i<stops.length;i++) total += dist(stops[i-1], stops[i]);
     const owner = userLabel(r.owner);
     const perm = r.editableByAll ? "允许双方一起编辑" : "仅创建者可编辑";
-    const stopsHtml = stops.length ? stops.map((p,i) => '<div class="dm-route-detail-stop"><div class="n">' + (i+1) + '</div><div><div class="t">' + esc(p.name) + '</div><div class="s">' + esc(p.category) + ' · ' + esc(p.address || "位置待补充") + '</div></div></div>').join("") : '<div class="dm-empty">路线里的地点已被删除</div>';
-    const comments = (r.comments || []).slice().reverse().map(c => '<div class="dm-comment"><div class="dm-comment-top"><b>' + esc(userLabel(c.user)) + '</b><span>' + fmtTime(c.at) + '</span></div><div class="dm-comment-text">' + esc(c.text) + '</div></div>').join("") || '<div class="dm-empty" style="padding:10px 0">还没有人评论这条路线，说说你们的安排吧</div>';
+    const stopsHtml = stops.length ? stops.map((p,i) => '<div class="dm-route-detail-stop"><div class="n">' + (i+1) + '</div><div><div class="t">' + esc(p.name) + '</div><div class="s">' + esc(p.category) + ' · ' + esc(p.address || "位置待补充") + '</div></div></div>').join("") : '<div class="empty dm-empty">路线里的地点已被删除</div>';
+    const comments = (r.comments || []).slice().reverse().map(c => '<div class="dm-comment"><div class="dm-comment-top"><b>' + esc(userLabel(c.user)) + '</b><span>' + fmtTime(c.at) + '</span></div><div class="dm-comment-text">' + esc(c.text) + '</div></div>').join("") || '<div class="empty dm-empty" style="padding:10px 0">还没有人评论这条路线，说说你们的安排吧</div>';
     $("#route-head").innerHTML = '<div><h2>🗺 ' + esc(r.name) + '</h2><div class="sub">由 ' + owner + ' 创建 · ' + perm + ' · ' + (r.placeIds||[]).length + ' 站</div></div><button class="dm-modal-close" data-close="route-modal">×</button>';
     const km = total * 1.18;
     const travel = km > 60
@@ -536,8 +538,8 @@
       (r.note ? '<div class="dm-route-readonly">' + esc(r.note) + '</div>' : '') +
       '<div class="dm-section-label">路线站点</div><div class="dm-route-detail-stops">' + stopsHtml + '</div>' +
       '<div class="dm-section-label">路线评论 · ' + (r.commentCount||0) + '</div>' + comments +
-      '<div class="dm-comment-form"><input id="route-comment-input" maxlength="400" placeholder="对这条路线说点什么…"><button class="dm-btn-primary" id="route-comment-send">发送</button></div>' +
-      '<div class="dm-detail-actions">' + (r.canEdit ? '<button class="dm-btn-primary" id="route-load-edit">载入路线编辑器</button>' : '') + (r.isOwner ? '<button class="dm-btn-ghost" id="route-delete">删除路线</button>' : '') + '</div>';
+      '<div class="dm-comment-form"><input class="input" id="route-comment-input" maxlength="400" placeholder="对这条路线说点什么…"><button class="btn primary dm-btn-primary" id="route-comment-send">发送</button></div>' +
+      '<div class="dm-detail-actions">' + (r.canEdit ? '<button class="btn primary dm-btn-primary" id="route-load-edit">载入路线编辑器</button>' : '') + (r.isOwner ? '<button class="btn ghost dm-btn-ghost" id="route-delete">删除路线</button>' : '') + '</div>';
   }
   function renderRouteDetailIfOpen() {
     if (!$("#route-modal").classList.contains("hidden") && S.routeDetail) renderRouteDetail();

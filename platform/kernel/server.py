@@ -37,7 +37,9 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.error
-from urllib.parse import parse_qs, quote, unquote, urlparse
+import urllib.request
+from html import unescape
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 from . import compat
 from . import notifications as notification_store
@@ -1390,9 +1392,14 @@ class Handler(BaseHTTPRequestHandler):
                   "backend/shared.json 是共享的节假日/meta/slots/venues；backend/projects/<id>.json 是项目状态。\n"
                   "需要数据时直接读取这些真实文件，不要假设没有数据；所有写操作仍必须通过平台桥完成，不要直接改这些文件。\n\n"
                   "当前时间：%s\n当前用户：%s\n当前模块：%s（%s）\n" % (datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), user, title, module or "无"))
-        prompt += ("\n工作方式：先调用 workspace_overview 或 schedule_agenda 了解真实数据，再行动；"
-                   "不要只给抽象建议。工具调用会真实读写平台，回答时必须说明实际执行结果；"
-                   "信息不足时先查工具，不要猜。跨模块数据可以先用通用读取工具。\n")
+        if module == "date-map":
+            prompt += ("\n工作方式：先读取工作区的工具清单，选择合适工具查询真实地点、路线和参考资料；"
+                       "需要外部实时信息时可以使用清单里的联网搜索工具。不要只给抽象建议；"
+                       "工具调用会真实读写平台，回答时必须说明实际执行结果；信息不足时先查工具，不要猜。\n")
+        else:
+            prompt += ("\n工作方式：先调用 workspace_overview 或 schedule_agenda 了解真实数据，再行动；"
+                       "不要只给抽象建议。工具调用会真实读写平台，回答时必须说明实际执行结果；"
+                       "信息不足时先查工具，不要猜。跨模块数据可以先用通用读取工具。\n")
         snapshot = self._ai_context_snapshot(user, module)
         if snapshot:
             prompt += "\n" + snapshot + "\n"
@@ -1439,7 +1446,8 @@ class Handler(BaseHTTPRequestHandler):
         prompt += "\n\n如果你需要用户回答或选择，请在最终回复末尾单独输出一行：\n"
         prompt += 'ASK_USER {"question":"向用户提出的问题","multiple":false,"options":["选项1","选项2"]}\n'
         prompt += "multiple 为 true 表示多选，false 表示单选；不要自行假设用户的选择。\n"
-        tool_prompt = self._dsh_tool_prompt(module, script)
+        manifest = self._dsh_write_tool_manifest(module, sandbox, script)
+        tool_prompt = self._dsh_tool_prompt(module, script, manifest)
         if tool_prompt: prompt += "\n\n" + tool_prompt
         argv = [c.get("command") or "dsh", "--profile", c.get("profile") or "headless", "--patch", patch, "--json"]
         if dsh_id: argv += ["--session-id", dsh_id]
@@ -1735,12 +1743,36 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         return notes
 
-    def _dsh_tool_prompt(self, module, script=None):
+    def _dsh_write_tool_manifest(self, module, sandbox, script):
+        """Write module tools to the sandbox; date-map prompt must not inline tools."""
+        try:
+            defs = self._ai_tool_defs(module)
+            path = os.path.join(sandbox, "platform_tools.json")
+            payload = {"module": module or "", "bridge_script": script, "tools": defs}
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=1)
+            return path
+        except Exception:
+            return ""
+
+    def _dsh_tool_prompt(self, module, script=None, manifest="", user=None):
         defs = self._ai_tool_defs(module)
         if not defs:
             return ""
         script = script or os.path.join(self.server.root, "tools", "dsh_tool.py")
         py = getattr(self.server, "python_exe", None) or sys.executable
+        if module == "date-map":
+            lines = ["你可以通过平台模块桥完成当前模块的事务；不要直接修改平台 data/ 或 projects/ 文件。",
+                     "模块桥命令：",
+                     '"%s" "%s" --tool <工具名> --args-json "<JSON参数>"' % (py, script),
+                     "工具返回 JSON；根据结果继续回答。"]
+            if manifest:
+                lines.append("可用工具清单在工作区文件：%s。请先读取该文件的 tools 字段，确认工具名和参数后再调用；工具定义不放进用户 prompt。" % manifest)
+            else:
+                lines.append("如果需要工具清单，请先询问平台桥。")
+            lines.append("你可以在当前应用内联网检索公开网页；请从工具清单中寻找联网搜索类工具，并且只在当前模块内使用。")
+            lines.append("不要声称使用了清单外的工具；不要直接修改 data 文件。")
+            return "\n".join(lines)
         lines = ["你可以调用平台模块桥来完成当前模块的事务（这是唯一允许的模块写操作方式，不要直接修改 data 文件）：",
                  '"%s" "%s" --tool <工具名> --args-json "<JSON参数>"' % (py, script),
                  "工具返回 JSON；根据结果继续回答。可用工具："]
@@ -1823,7 +1855,8 @@ class Handler(BaseHTTPRequestHandler):
         prompt += "\n\n如果你需要用户回答或选择，请在最终回复末尾单独输出一行：\n"
         prompt += 'ASK_USER {"question":"向用户提出的问题","multiple":false,"options":["选项1","选项2"]}\n'
         prompt += "multiple 为 true 表示多选，false 表示单选；不要自行假设用户的选择。\n"
-        tool_prompt = self._dsh_tool_prompt(module, script_path)
+        manifest = self._dsh_write_tool_manifest(module, cwd, script_path)
+        tool_prompt = self._dsh_tool_prompt(module, script_path, manifest)
         if tool_prompt:
             prompt = prompt + "\n\n" + tool_prompt
         chosen_model = str(model or c.get("model") or "deepseek-flash")[:120]
@@ -2226,6 +2259,9 @@ class Handler(BaseHTTPRequestHandler):
                  "required": ["text"]}},
             {"name": "date_map_import_reference", "description": "把参考资料中的城市/地点/路线导入心动坐标地图，用于复原聊天记录里的候选方案",
              "parameters": {"type": "object", "properties": {}}},
+            {"name": "date_map_web_search", "description": "在心动坐标应用内联网搜索公开网页，用于补充天气、交通、地点开放信息；返回标题、链接和摘要",
+             "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
+                 "required": ["query"]}},
         ],
         "wishpool": [
             {"name": "wishpool_list", "description": "读取许愿池愿望列表",
@@ -2963,6 +2999,36 @@ class Handler(BaseHTTPRequestHandler):
                         "editableByAll": bool(r.get("editableByAll")), "stops": names,
                         "commentCount": len(r.get("comments") or []), "note": r.get("note") or ""}
 
+            if name == "date_map_web_search":
+                q = str(args.get("query") or "").strip()[:200]
+                if not q:
+                    raise ProjectError("bad_request", "搜索关键词为空", 400)
+                try:
+                    limit = max(1, min(8, int(args.get("limit") or 5)))
+                except Exception:
+                    limit = 5
+                results = []
+                try:
+                    url = "https://cn.bing.com/search?" + urlencode({"q": q, "setlang": "zh-hans", "cc": "cn", "mkt": "zh-CN"})
+                    req = urllib.request.Request(url, headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+                        "Accept-Language": "zh-CN,zh;q=0.9",
+                    })
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        raw = r.read(800000).decode("utf-8", "replace")
+                    for block in re.findall(r'<li class="b_algo".*?</li>', raw, re.S)[:limit]:
+                        m = re.search(r'<h2[^>]*>.*?<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S)
+                        if not m:
+                            continue
+                        link = unescape(m.group(1)).strip()
+                        title = re.sub(r"<[^>]+>", "", unescape(m.group(2))).strip()
+                        p = re.search(r'<p[^>]*>(.*?)</p>', block, re.S)
+                        snippet = re.sub(r"<[^>]+>", "", unescape(p.group(1))).strip() if p else ""
+                        if title or snippet:
+                            results.append({"title": title[:180], "url": link[:500], "snippet": snippet[:500]})
+                except Exception as e:
+                    return {"query": q, "results": [], "error": str(e)[:200]}
+                return {"query": q, "results": results, "source": "Bing 公开网页"}
             if name == "date_map_overview":
                 ref = data.get("reference") or {}
                 routes = [_dm_route_card(r) for r in (data.get("routes") or [])]
