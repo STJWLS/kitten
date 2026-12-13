@@ -2276,6 +2276,8 @@ class Handler(BaseHTTPRequestHandler):
              "parameters": {"type": "object", "properties": {"type": {"type": "string", "description": "train 或 hotel"},
                  "from": {"type": "string"}, "to": {"type": "string"}, "date": {"type": "string"},
                  "query": {"type": "string"}}, "required": ["type"]}},
+            {"name": "date_map_train_stops", "description": "读取携程公开车次经停站、进站/发车时间和停留时间",
+             "parameters": {"type": "object", "properties": {"train": {"type": "string"}}, "required": ["train"]}},
             {"name": "date_map_hotel_suggest", "description": "通过携程公开酒店联想接口查询城市/商圈/酒店候选（无需登录）",
              "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
                  "required": ["query"]}},
@@ -2495,6 +2497,36 @@ class Handler(BaseHTTPRequestHandler):
                         text = "\n".join(x.get_text(" ", strip=False) for x in soup.find_all("script"))
                         if not text.strip():
                             text = raw
+                    # Preferred: BeautifulSoup DOM cards include price and seat inventory.
+                    dom_rows = []
+                    if isinstance(text, str) and BeautifulSoup is not None and 'train-sel-box' in raw:
+                        dsoup = BeautifulSoup(raw, "lxml")
+                        for card in dsoup.select("li.train-sel-box")[:30]:
+                            try:
+                                from_el = card.select_one(".sel-from")
+                                to_el = card.select_one(".sel-to")
+                                mid = card.select(".sel-checi p")
+                                train = mid[-1].get_text(" ", strip=True).split(" ")[0] if mid else ""
+                                dep = from_el.select_one("strong").get_text(" ", strip=True) if from_el and from_el.select_one("strong") else ""
+                                from_station = from_el.select_one("p").get_text(" ", strip=True) if from_el and from_el.select_one("p") else ""
+                                arrive_text = to_el.select_one("span").get_text(" ", strip=True) if to_el and to_el.select_one("span") else ""
+                                arr_match = re.search(r"(\d{2}:\d{2})", arrive_text)
+                                arr = arr_match.group(1) if arr_match else ""
+                                to_station = to_el.select_one("p").get_text(" ", strip=True) if to_el and to_el.select_one("p") else ""
+                                duration = mid[0].get_text(" ", strip=True) if mid else ""
+                                price_el = card.select_one(".train-price strong")
+                                price = price_el.get_text(" ", strip=True) if price_el else ""
+                                seats = [x.get_text(" ", strip=True) for x in card.select(".sel-info li")]
+                                if train:
+                                    dom_rows.append({"train": train, "depart": dep, "arrive": arr,
+                                                     "fromStation": from_station, "toStation": to_station,
+                                                     "duration": duration, "price": price, "seats": seats,
+                                                     "title": "%s  %s → %s  ¥%s起" % (train, dep, arr, price or "?"),
+                                                     "url": url, "source": "携程公开时刻表", "date": date})
+                            except Exception:
+                                continue
+                    if dom_rows:
+                        return dom_rows
                     rows = []
                     seen = set()
                     for m in re.finditer(r'TrainNumber:"([GDCKZ]\d{1,4})".{0,450}?DepartTime:"(\d{2}:\d{2})".{0,250}?ArriveTime:"(\d{2}:\d{2})"', text, re.S):
@@ -2581,6 +2613,36 @@ class Handler(BaseHTTPRequestHandler):
                     "detail": "高德地图路线规划，实际路况以现场为准。"}
         except Exception:
             return None
+
+    def _ctrip_train_stops(self, train_no):
+        train_no = re.sub(r"[^A-Za-z0-9]", "", str(train_no or ""))[:12]
+        if not train_no:
+            return []
+        try:
+            url = "https://trains.ctrip.com/TrainSchedule/%s/" % train_no
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                raw = r.read(1200000).decode("utf-8", "replace")
+            if BeautifulSoup is None:
+                return []
+            soup = BeautifulSoup(raw, "lxml")
+            out = []
+            for table in soup.find_all("table"):
+                heads = [th.get_text(" ", strip=True) for th in table.find_all("th")]
+                if not any("停靠" in h for h in heads):
+                    continue
+                for tr in table.find_all("tr"):
+                    tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+                    if tds and not tds[0]:
+                        tds = tds[1:]
+                    if len(tds) >= 5 and tds[0].isdigit():
+                        out.append({"seq": tds[0], "station": tds[1], "arrive": tds[2],
+                                    "depart": tds[3], "stop": tds[4]})
+                if out:
+                    break
+            return out[:40]
+        except Exception:
+            return []
 
     def _ctrip_hotel_suggest(self, query, limit=10):
         """Public Ctrip hotel/city/area suggest endpoint; no login required."""
@@ -3370,6 +3432,12 @@ class Handler(BaseHTTPRequestHandler):
                 data = _dm_do("comment_route", {"routeId": r.get("id"), "text": args.get("text"), "as_ai": True})
                 return {"commented": r.get("name"), "comments": len(r.get("comments") or []) + 1,
                         "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_train_stops":
+                train = str(args.get("train") or "").strip()
+                if not train:
+                    raise ProjectError("bad_request", "需要车次号", 400)
+                return {"train": train, "stops": self._ctrip_train_stops(train), "source": "携程公开时刻表"}
 
             if name == "date_map_ctrip_search":
                 kind = str(args.get("type") or "train").lower()

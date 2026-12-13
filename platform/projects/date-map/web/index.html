@@ -226,6 +226,16 @@
   .dm-train-times { font-family:var(--mono); font-size:13px; color:#5d4147; flex:1; }
   .dm-train-times small { font-size:9px; color:#b59b9f; }
   .dm-source-badge { font-size:9px; color:#a0784b; border:1px solid #ead6c1; background:#fff8ef; border-radius:999px; padding:2px 7px; }
+  .dm-train-result { cursor:pointer; transition:.15s; }
+  .dm-train-result:hover { border-color:#e4c5c0; background:#fff8f5; }
+  .dm-train-price { text-align:right; min-width:72px; }
+  .dm-train-price b { color:#b25e45; font-family:var(--mono); font-size:13px; }
+  .dm-train-price span { display:block; font-size:9px; color:#b59b9f; margin-top:2px; }
+  .dm-stop-table { width:100%; border-collapse:collapse; font-size:11px; }
+  .dm-stop-table th, .dm-stop-table td { padding:6px 7px; border-bottom:1px solid #f0e2db; text-align:left; }
+  .dm-stop-table th { color:#a88c91; font-weight:600; font-size:10px; background:#fdf6f2; }
+  .dm-stop-table td { color:#5f464d; }
+  .dm-stops-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
   @media (max-width:700px) { .dm-travel-form { grid-template-columns:1fr 1fr; } .dm-travel-form .btn { grid-column:span 2; } }
 
   @media (max-width: 980px) {
@@ -760,7 +770,7 @@
         const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"train", from:frm, to:to, date:date}).toString());
         S.travelResults = j.trains || [];
         if (!S.travelResults.length) { box.innerHTML = '<div class="empty dm-empty">没有查询到公开车次，换个站名或日期试试。</div>'; return; }
-        box.innerHTML = '<div class="note">来源：携程公开时刻表 · 实际购票请以携程/12306为准</div><div class="list">' + S.travelResults.map(x => '<div class="dm-train-result"><span class="dm-train-no">' + esc(x.train) + '</span><span class="dm-train-times">' + esc(x.depart) + ' <small>→</small> ' + esc(x.arrive) + '</span><span class="dm-source-badge">携程</span></div>').join("") + '</div>';
+        box.innerHTML = '<div class="note">来源：携程公开时刻表 · 实际购票请以携程/12306为准 · 点击车次查看经停站</div><div class="list">' + S.travelResults.map(x => '<div class="dm-train-result" data-train-no="' + esc(x.train || "") + '"><span class="dm-train-no">' + esc(x.train || "—") + '</span><span class="dm-train-times">' + esc(x.depart || "?") + ' <small>→</small> ' + esc(x.arrive || "?") + '<br><small>' + esc(x.fromStation || "") + ' → ' + esc(x.toStation || "") + '</small></span><span class="dm-train-price"><b>' + (x.price ? '¥' + esc(x.price) : '—') + '</b><span>' + esc((x.seats || []).slice(0,2).join(' · ') || "点击查看经停") + '</span></span><span class="dm-source-badge">携程</span></div>').join("") + '</div>';
       } else {
         const q = ($("#travel-hotel-q").value || "").trim();
         if (!q) { toast("请输入城市/商圈/酒店", true); return; }
@@ -772,11 +782,27 @@
     } catch (e) { box.innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>'; }
     finally { S.travelBusy = false; }
   }
+  async function showTrainStops(trainNo) {
+    const box = $("#travel-results");
+    box.innerHTML = '<div class="empty dm-empty">正在读取 ' + esc(trainNo) + ' 经停站…</div>';
+    try {
+      const j = await api("/api/date-map/train-stops?" + new URLSearchParams({train:trainNo}).toString());
+      const stops = j.stops || [];
+      if (!stops.length) { box.innerHTML = '<div class="empty dm-empty">没有读取到经停信息。</div>'; return; }
+      box.innerHTML = '<div class="dm-stops-head"><button class="btn ghost sm" id="train-stops-back">← 返回车次</button><span class="dm-source-badge">' + esc(trainNo) + ' · 经停站</span></div>' +
+        '<div class="table-wrap"><table class="dm-stop-table"><thead><tr><th>站序</th><th>站名</th><th>到达</th><th>发车</th><th>停留</th></tr></thead><tbody>' +
+        stops.map(x => '<tr><td>' + esc(x.seq) + '</td><td><b>' + esc(x.station) + '</b></td><td>' + esc(x.arrive) + '</td><td>' + esc(x.depart) + '</td><td>' + esc(x.stop) + '</td></tr>').join("") +
+        '</tbody></table></div>';
+    } catch (e) { box.innerHTML = '<div class="empty dm-empty">读取失败：' + esc(e.message) + '</div>'; }
+  }
   async function onTravelClick(e) {
     if (e.target.closest("[data-close]")) { closeModal("travel-modal"); return; }
     const tab = e.target.closest("[data-travel]");
     if (tab) { S.travelTab = tab.dataset.travel; renderTravelModal(); return; }
     if (e.target.closest("#travel-search-btn")) { searchTravel(); return; }
+    if (e.target.closest("#train-stops-back")) { renderTravelModal(); return; }
+    const train = e.target.closest("[data-train-no]");
+    if (train) { showTrainStops(train.dataset.trainNo); return; }
     const pick = e.target.closest("[data-travel-hotel]");
     if (pick) {
       const h = S.travelResults[Number(pick.dataset.travelHotel)];
