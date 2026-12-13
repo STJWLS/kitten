@@ -179,6 +179,10 @@
   .dm-hotel-add:disabled { background:#e5d7d2; color:#a88f91; cursor:not-allowed; }
   .dm-hotel-link { font-size:8.5px; color:#9a6571; text-decoration:none; }
   .dm-hotel-link:hover { text-decoration:underline; }
+  .dm-pager { display:flex; align-items:center; justify-content:center; gap:10px; margin:12px 0 2px; font-size:9px; color:#a2878c; }
+  .dm-page-btn { border:1px solid #e6d1c8; background:#fffdfa; color:#8e6670; border-radius:999px; padding:5px 9px; font:inherit; font-size:9px; cursor:pointer; }
+  .dm-page-btn:disabled { opacity:.35; cursor:not-allowed; }
+  .dm-page-btn:hover:not(:disabled) { background:#fdf3ed; }
   @media (max-width:700px) { .dm-hotel-grid { grid-template-columns:1fr; } }
 
   .dm-query-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:13px; background:linear-gradient(120deg,#f7e9df,#fdf8f2); border:1px solid #efded5; margin-bottom:9px; }
@@ -504,7 +508,7 @@
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}, ai:{emoji:"🤖",name:"AI 助手"}};
   const TRANSPORT_MODES = [["train","🚄 高铁"],["flight","✈️ 飞机"],["coach","🚌 大巴"],["drive","🚗 自驾"],["taxi","🚕 打车"],["subway","🚇 地铁"],["walk","🚶 步行"],["unknown","— 未设置"]];
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", travelTab:"train", travelResults:[], travelBusy:false, travelTrainFilter:"all", travelTrainSort:"depart", travelRouteMeta:null, hotelDetailCache:{}, travelSkipped:[], mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", travelTab:"train", travelResults:[], travelBusy:false, travelTrainFilter:"all", travelTrainSort:"depart", travelRouteMeta:null, hotelDetailCache:{}, travelSkipped:[], travelHotelPage:1, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -996,7 +1000,12 @@
       return;
     }
     const withPrice = rows.filter(x => x.price).length;
-    const cards = rows.map((h, i) => {
+    const pageSize = 6;
+    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+    S.travelHotelPage = Math.max(1, Math.min(totalPages, Number(S.travelHotelPage) || 1));
+    const start = (S.travelHotelPage - 1) * pageSize;
+    const cards = rows.slice(start, start + pageSize).map((h, local) => {
+      const i = start + local;
       const img = (h.images || [])[0];
       const price = h.price;
       const canAdd = Number(h.lat) && Number(h.lon);
@@ -1020,7 +1029,8 @@
     }).join("");
     box.innerHTML = '<div class="dm-query-summary"><div><b>酒店</b><br><span>公开概述图 + 公开套餐价 · 已加载 ' + rows.length + ' 家 / 公开价 ' + withPrice + ' 家</span></div><div><span>' + esc(S.travelHotelQuery || "") + '</span></div></div>' +
       ((S.travelSkipped || []).length ? '<div class="note">已自动跳过 ' + S.travelSkipped.length + ' 个无法读取的公开详情页（不给用户展示不可用卡片）。</div>' : '') +
-      '<div class="dm-hotel-grid">' + cards + '</div>';
+      '<div class="dm-hotel-grid">' + cards + '</div>' +
+      '<div class="dm-pager"><button class="dm-page-btn" data-hotel-page="' + (S.travelHotelPage - 1) + '" ' + (S.travelHotelPage <= 1 ? 'disabled' : '') + '>← 上一页</button><span>第 ' + S.travelHotelPage + ' / ' + totalPages + ' 页 · 当前公开列表 ' + rows.length + ' 家</span><button class="dm-page-btn" data-hotel-page="' + (S.travelHotelPage + 1) + '" ' + (S.travelHotelPage >= totalPages ? 'disabled' : '') + '>下一页 →</button></div>';
   }
   async function searchTravel() {
     if (S.travelBusy) return; S.travelBusy = true;
@@ -1043,6 +1053,7 @@
         const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"hotel", q:q, checkin:ci, checkout:co}).toString());
         S.travelResults = (j.results || []).filter(x => x && !x.error);
         S.travelSkipped = j.skipped || [];
+        S.travelHotelPage = 1;
         renderHotelSearchResults();
       }
     } catch (e) { box.innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>'; }
@@ -1073,6 +1084,8 @@
     if (e.target.closest("#travel-search-btn")) { searchTravel(); return; }
     const train = e.target.closest("[data-train-no]");
     if (train) { showTrainStops(train.dataset.trainNo); return; }
+    const pageBtn = e.target.closest("[data-hotel-page]");
+    if (pageBtn) { S.travelHotelPage = Number(pageBtn.dataset.hotelPage) || 1; renderHotelSearchResults(); return; }
     const detailBtn = e.target.closest("[data-hotel-detail]");
     if (detailBtn) {
       e.preventDefault(); e.stopPropagation();
