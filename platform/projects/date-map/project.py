@@ -72,7 +72,7 @@ def _make_dianping(name, category, rating=None, review_count=None):
             "text": text, "likes": random.randint(3, 260), "at": now_iso(),
         })
     return {
-        "source": "大众点评",
+        "source": "本地点评快照",
         "rating": rating,
         "reviewCount": int(review_count if review_count is not None else random.randint(260, 18000)),
         "reviews": reviews,

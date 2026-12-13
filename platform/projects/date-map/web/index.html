@@ -479,7 +479,7 @@
         '<div class="dm-place-ico" style="background:' + catColor(p.category) + '18">' + catEmoji(p.category) + '</div>' +
         '<div class="dm-place-main"><div class="dm-place-name">' + esc(p.name) + '</div><div class="dm-place-sub">' + esc(p.address || p.note || "还没有补充位置说明") + '</div>' +
         '<div class="dm-place-meta"><span class="dm-tag">' + esc(p.category) + '</span><span class="dm-own-rating">我们 ' + ours + '</span></div></div>' +
-        '<div class="dm-dp-score"><b>' + (p.dianping && p.dianping.rating != null ? Number(p.dianping.rating).toFixed(1) : "—") + '</b><span>大众点评</span></div>' +
+        '<div class="dm-dp-score"><b>' + (p.dianping && p.dianping.rating != null ? Number(p.dianping.rating).toFixed(1) : "—") + '</b><span>点评参考</span></div>' +
         '<button class="dm-card-route" data-add-route="' + esc(p.id) + '">＋路线</button></article>';
     }).join("");
   }
@@ -517,7 +517,7 @@
     const stops = routeTown();
     S.draftLegs = normalizedLegs(stops, S.draftLegs);
     let total = 0; for (let i=1;i<stops.length;i++) total += dist(stops[i-1], stops[i]);
-    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 大众点评 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div>' + (canEdit ? '<div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div>' : '') + '</div>').join("") : '<div class="empty dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
+    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 点评参考 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div>' + (canEdit ? '<div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div>' : '') + '</div>').join("") : '<div class="empty dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
     const legsHtml = stops.length > 1 ? '<div class="dm-route-legs">' + S.draftLegs.map((leg, i) => {
       const from = placeById(leg.from), to = placeById(leg.to);
       return '<div class="dm-leg"><div class="dm-leg-top"><span class="idx">' + (i+1) + '→' + (i+2) + '</span>' +
@@ -563,8 +563,8 @@
     const starHtml = [1,2,3,4,5].map(i => '<button class="dm-star ' + (Number(p.myRating)>=i?'on':'') + '" data-star="' + i + '" title="' + i + ' 分">★</button>').join("");
     const canDelete = p.createdBy === S.me;
     $("#detail-body").innerHTML =
-      '<div class="dm-dp-banner"><div class="dm-dp-big">' + Number(dp.rating||0).toFixed(1) + '<small>/5</small></div><div class="dm-dp-info"><b>大众点评评分 · ' + Number(dp.reviewCount||0).toLocaleString() + ' 条评价</b><div>热门评论快照 · ' + fmtTime(dp.fetchedAt) + '</div></div><button class="dm-dp-refresh" id="refresh-dp">↻ 刷新点评</button></div>' +
-      '<div class="dm-section-label">大众点评热门评论</div>' + reviews +
+      '<div class="dm-dp-banner"><div class="dm-dp-big">' + Number(dp.rating||0).toFixed(1) + '<small>/5</small></div><div class="dm-dp-info"><b>点评参考评分 · 本地快照 · ' + Number(dp.reviewCount||0).toLocaleString() + ' 条评价</b><div>热门评论快照 · ' + fmtTime(dp.fetchedAt) + '</div></div><button class="dm-dp-refresh" id="refresh-dp">↻ 刷新点评</button></div>' +
+      '<div class="dm-section-label">热门评论 · 本地快照</div>' + reviews +
       '<div class="dm-section-label">我们的评分</div>' +
       '<div class="dm-our-row"><div><div class="dm-our-score">' + ours + '<small> /5</small></div><div class="dm-our-meta"><div>' + (p.ratingCount ? p.ratingCount + ' 人打过分' : '还没有人打分') + ' · ' + (p.participantCount||1) + ' 人参与过这个点</div></div></div><div style="margin-left:auto;text-align:right"><div class="dm-stars">' + starHtml + '</div><button class="dm-rating-clear" data-star="0">给 0 分</button></div></div>' +
       '<div class="dm-section-label">评论 · ' + (p.commentCount||0) + '</div>' + comments +
@@ -772,7 +772,7 @@
     if (star && S.detail) { const v = Number(star.dataset.star); try { await act("rate", {placeId:S.detail, rating:v}); toast(v ? "已打 " + v + " 分" : "已给 0 分"); } catch (err) { toast(err.message, true); } return; }
     if (e.target.closest("#refresh-dp") && S.detail) {
       const btn = e.target.closest("#refresh-dp"); btn.classList.add("spin"); btn.textContent = "刷新中…";
-      try { await act("refresh_dianping", {placeId:S.detail}); toast("大众点评快照已刷新"); } catch (err) { toast(err.message, true); }
+      try { await act("refresh_dianping", {placeId:S.detail}); toast("点评快照已刷新"); } catch (err) { toast(err.message, true); }
       finally { btn.classList.remove("spin"); }
       return;
     }
