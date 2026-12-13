@@ -436,7 +436,7 @@ async function loadSession(id){
   if (dshMode && d.dsh_model) { const sel = $("#model-select"); if (sel) { if (![...sel.options].some(o => o.value === d.dsh_model)) sel.insertAdjacentHTML("beforeend", '<option value="' + esc(d.dsh_model) + '">' + esc(d.dsh_model) + "</option>"); sel.value = d.dsh_model; } if (modelContexts[d.dsh_model]) dshContextWindow = Number(modelContexts[d.dsh_model]); }
   if (dshMode && d.dsh_effort) { effortValue = d.dsh_effort; updateModelTrigger(); }
   histVisibleLimit = 30;
-  hist = (d.messages || []).map(m => ({role: m.role, text: m.content !== undefined ? m.content : (m.text || ""), time: m.time, files: m.files || [], stopped: !!m.stopped, events: m.events || []}));
+  hist = (d.messages || []).map(m => ({role: m.role, text: m.content !== undefined ? m.content : (m.text || ""), time: m.time, files: m.files || [], stopped: !!m.stopped, events: m.events || [], durationSecs: m.durationSecs || 0}));
   if (d.usage) {
     lastUsage = {prompt_tokens: d.usage.prompt_tokens || 0, completion_tokens: d.usage.completion_tokens || 0, total_tokens: d.usage.total_tokens || 0};
     contextUsed = lastUsage.total_tokens || 0;
@@ -466,7 +466,7 @@ async function initSessions(){
   sessionId = j2.session.id; sessionTitle = j2.session.title; await refreshSessions(); renderSessionSelect();
 }
 function sessionMessages(){
-  return hist.map(m => ({role: m.role, content: m.text || "", time: m.time, files: m.files || [], stopped: !!m.stopped, events: m.events || []}));
+  return hist.map(m => ({role: m.role, content: m.text || "", time: m.time, files: m.files || [], stopped: !!m.stopped, events: m.events || [], durationSecs: m.durationSecs || 0}));
 }
 async function persistSession(){
   if (!sessionId) { await newSession(); return; }
@@ -613,15 +613,16 @@ function fmtWorkSeconds(secs){
 function fmtClock(iso){
   try { const d = new Date(iso); if (isNaN(d.getTime())) return String(iso || ""); return d.toLocaleTimeString("zh-CN", {hour12:false}); } catch(e) { return String(iso || ""); }
 }
-function renderWorkBlock(events, stopped){
+function renderWorkBlock(events, stopped, durationSecs){
   const block = document.createElement("div"); block.className = "ai-work";
   const duration = (events || []).find(e => e && e.type === "work_duration");
-  const durText = duration ? fmtWorkSeconds(duration.seconds) : "";
+  const secs = duration ? duration.seconds : (Number(durationSecs) || 0);
+  const durText = secs ? fmtWorkSeconds(secs) : "";
   block.innerHTML = '<button class="ai-work-head" type="button"><span class="ai-work-title">' + (stopped ? "已停止" : "工作完成") + '</span>' + (durText ? '<span class="ai-work-time">' + esc(durText) + '</span>' : '') + '<span class="ai-work-chev">▸</span></button><div class="ai-work-body hidden"></div>';
   const body = block.querySelector(".ai-work-body");
-  if (duration) {
+  if (secs) {
     const sum = document.createElement("div"); sum.className = "ai-work-duration";
-    sum.textContent = "耗时 " + fmtWorkSeconds(duration.seconds) + (duration.startedAt ? " · 开始 " + fmtClock(duration.startedAt) : "") + (duration.finishedAt ? " · 结束 " + fmtClock(duration.finishedAt) : "");
+    sum.textContent = "耗时 " + fmtWorkSeconds(secs) + (duration && duration.startedAt ? " · 开始 " + fmtClock(duration.startedAt) : "") + (duration && duration.finishedAt ? " · 结束 " + fmtClock(duration.finishedAt) : "");
     body.appendChild(sum);
   }
   block.querySelector(".ai-work-head").onclick = () => {
@@ -661,7 +662,7 @@ function renderChat(){
     box.appendChild(more);
   }
   items.forEach((m, idx) => {
-    if (m.role !== "user" && m.role !== "answer" && m.events && m.events.length) box.appendChild(renderWorkBlock(m.events, !!m.stopped));
+    if (m.role !== "user" && m.role !== "answer" && m.events && m.events.length) box.appendChild(renderWorkBlock(m.events, !!m.stopped, m.durationSecs));
     const el = document.createElement("div");
     el.className = "ai-msg " + (m.role === "user" ? "user" : m.role === "answer" ? "answer" : "bot");
     const parsed = extractAsk(m.text || "");
@@ -998,6 +999,7 @@ async function streamDsh(body, wait, answerText = "", signal = null, controller 
     workBody.classList.add("hidden");
     work.querySelector(".ai-work-chev").textContent = "▸";
     const startedAt = new Date(started).toISOString(), finishedAt = new Date().toISOString();
+    try { wait._kpSeconds = secs; } catch(e) {}
     if (!workBody.querySelector(".ai-work-duration")) {
       const sum = document.createElement("div"); sum.className = "ai-work-duration";
       sum.textContent = "耗时 " + fmtWorkSeconds(secs) + " · 开始 " + fmtClock(startedAt) + " · 结束 " + fmtClock(finishedAt);
@@ -1289,7 +1291,7 @@ async function sendChat(opts = {}){
     needsResponse = !!(askParsed.ask && dshMode);
     sessionUnread = (sessionId !== runSessionId || currentPanel === "history");
     if (j.reply && String(j.reply).trim()) {
-      const rec = {role:"assistant", text:j.reply, time:Date.now(), events:j.events || wait._kpEvents || []};
+      const rec = {role:"assistant", text:j.reply, time:Date.now(), events:j.events || wait._kpEvents || [], durationSecs: Number(wait._kpSeconds) || 0};
       hist.push(rec); attachMsgActions(wait, "assistant", rec);
     }
     saveHist();
@@ -1310,7 +1312,7 @@ async function sendChat(opts = {}){
       needsResponse = false;
       sessionUnread = (sessionId !== runSessionId || currentPanel === "history");
       if (stoppedText.trim()) {
-        const rec = {role:"assistant", text:stoppedText, stopped:true, time:Date.now(), events:wait._kpEvents || []};
+        const rec = {role:"assistant", text:stoppedText, stopped:true, time:Date.now(), events:wait._kpEvents || [], durationSecs: Number(wait._kpSeconds) || 0};
         hist.push(rec); attachMsgActions(wait, "assistant", rec);
       }
       saveHist();

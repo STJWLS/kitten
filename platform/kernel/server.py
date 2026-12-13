@@ -1191,7 +1191,9 @@ class Handler(BaseHTTPRequestHandler):
             messages.append({"role": role, "content": str(m.get("content") or m.get("text") or "")[:120000],
                              "time": m.get("time") or now,
                              "files": m.get("files") if isinstance(m.get("files"), list) else [],
-                             "stopped": bool(m.get("stopped")), "events": events})
+                             "stopped": bool(m.get("stopped")),
+                             "durationSecs": max(0, min(86400, int(m.get("durationSecs") or 0))),
+                             "events": events})
         data = {"id": sid, "title": str(session.get("title") or old.get("title") or "新对话")[:120],
                 "module": str(session.get("module") or old.get("module") or "")[:40],
                 "created": old.get("created") or session.get("created") or now,
