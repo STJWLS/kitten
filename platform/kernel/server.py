@@ -1773,6 +1773,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 lines.append("如果需要工具清单，请先询问平台桥。")
             lines.append("你可以在当前应用内联网检索公开网页；请从工具清单中寻找联网搜索类工具，并且只在当前模块内使用。")
+            lines.append("创建路线时，legs 字段表示相邻站点之间的交通方式；高铁、飞机、大巴等班次信息应先使用工具清单里的交通检索工具在线获取，再把选中的结果写入 detail。")
             lines.append("用户会用自然语言描述需求（例如「请你帮我查一下……」「帮我对比……」），不要要求用户指定工具名；你自行从清单选择工具并执行。")
             lines.append("不要声称使用了清单外的工具；不要直接修改 data 文件。")
             return "\n".join(lines)
@@ -2256,11 +2257,21 @@ class Handler(BaseHTTPRequestHandler):
                  "id": {"type": "string"}, "name": {"type": "string"},
                  "place_ids": {"type": "array", "items": {"type": "string"}},
                  "place_names": {"type": "array", "items": {"type": "string"}},
-                 "editableByAll": {"type": "boolean"}}}},
+                 "editableByAll": {"type": "boolean"},
+                 "legs": {"type": "array", "items": {"type": "object", "properties": {
+                     "from": {"type": "string"}, "to": {"type": "string"},
+                     "mode": {"type": "string"}, "detail": {"type": "string"}, "url": {"type": "string"}}}}}}},
             {"name": "date_map_comment_route", "description": "给一条路线写评论",
              "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "text": {"type": "string"}},
                  "required": ["text"]}},
             {"name": "date_map_import_reference", "description": "把参考资料中的城市/地点/路线导入心动坐标地图，用于复原聊天记录里的候选方案",
+             "parameters": {"type": "object", "properties": {}}},
+            {"name": "date_map_transport_search", "description": "在线检索两个地点之间的高铁/飞机/大巴等交通班次和时刻，返回网页标题、链接、摘要",
+             "parameters": {"type": "object", "properties": {
+                 "from": {"type": "string"}, "to": {"type": "string"},
+                 "date": {"type": "string", "description": "YYYY-MM-DD"}, "mode": {"type": "string", "description": "train/flight/coach/drive/taxi/subway/walk"}},
+                 "required": ["from", "to"]}},
+            {"name": "date_map_reset_empty", "description": "清空心动坐标的地点和路线，从完全空地图开始（保留参考资料）",
              "parameters": {"type": "object", "properties": {}}},
             {"name": "date_map_web_search", "description": "在心动坐标应用内联网搜索公开网页，用于补充天气、交通、地点开放信息；返回标题、链接和摘要",
              "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
@@ -2376,6 +2387,61 @@ class Handler(BaseHTTPRequestHandler):
                 return str((data.get("meta") or {}).get("amapKey") or data.get("amapKey") or "")
         except Exception:
             return ""
+
+    def _web_search_results(self, query, limit=5):
+        q = str(query or "").strip()[:200]
+        if not q:
+            return []
+        try:
+            limit = max(1, min(8, int(limit or 5)))
+        except Exception:
+            limit = 5
+        # 360 搜索对中文交通/时刻表结果更稳定；Bing 作为兜底。
+        try:
+            url = "https://so.com/s?" + urlencode({"q": q})
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+                "Accept-Language": "zh-CN,zh;q=0.9",
+            })
+            with urllib.request.urlopen(req, timeout=15) as r:
+                raw = r.read(1200000).decode("utf-8", "replace")
+            results = []
+            for block in re.findall(r'<li class="res-list".*?</li>', raw, re.S)[:limit]:
+                m = re.search(r'<h3[^>]*>.*?<a[^>]*(?:data-mdurl="([^"]+)"|href="([^"]+)")[^>]*>(.*?)</a>', block, re.S)
+                if not m:
+                    continue
+                link = unescape(m.group(1) or m.group(2) or "").strip()
+                title = re.sub(r"<[^>]+>", "", unescape(m.group(3))).strip()
+                d = re.search(r'<p[^>]*class="res-desc"[^>]*>(.*?)</p>', block, re.S)
+                snippet = re.sub(r"<[^>]+>", "", unescape(d.group(1))).strip() if d else ""
+                if title:
+                    results.append({"title": title[:180], "url": link[:500], "snippet": snippet[:500]})
+            if results:
+                return results
+        except Exception:
+            pass
+        try:
+            url = "https://cn.bing.com/search?" + urlencode({"q": q, "setlang": "zh-hans", "cc": "cn", "mkt": "zh-CN"})
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+                "Accept-Language": "zh-CN,zh;q=0.9",
+            })
+            with urllib.request.urlopen(req, timeout=15) as r:
+                raw = r.read(800000).decode("utf-8", "replace")
+            results = []
+            for block in re.findall(r'<li class="b_algo".*?</li>', raw, re.S)[:limit]:
+                m = re.search(r'<h2[^>]*>.*?<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S)
+                if not m:
+                    continue
+                link = unescape(m.group(1)).strip()
+                title = re.sub(r"<[^>]+>", "", unescape(m.group(2))).strip()
+                p = re.search(r'<p[^>]*>(.*?)</p>', block, re.S)
+                snippet = re.sub(r"<[^>]+>", "", unescape(p.group(1))).strip() if p else ""
+                if title or snippet:
+                    results.append({"title": title[:180], "url": link[:500], "snippet": snippet[:500]})
+            return results
+        except Exception as e:
+            return [{"error": str(e)[:200]}]
 
     def _ai_tool_execute(self, user, module, name, args, dry_run=False):
         args = args if isinstance(args, dict) else {}
@@ -3010,28 +3076,7 @@ class Handler(BaseHTTPRequestHandler):
                     limit = max(1, min(8, int(args.get("limit") or 5)))
                 except Exception:
                     limit = 5
-                results = []
-                try:
-                    url = "https://cn.bing.com/search?" + urlencode({"q": q, "setlang": "zh-hans", "cc": "cn", "mkt": "zh-CN"})
-                    req = urllib.request.Request(url, headers={
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
-                        "Accept-Language": "zh-CN,zh;q=0.9",
-                    })
-                    with urllib.request.urlopen(req, timeout=15) as r:
-                        raw = r.read(800000).decode("utf-8", "replace")
-                    for block in re.findall(r'<li class="b_algo".*?</li>', raw, re.S)[:limit]:
-                        m = re.search(r'<h2[^>]*>.*?<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S)
-                        if not m:
-                            continue
-                        link = unescape(m.group(1)).strip()
-                        title = re.sub(r"<[^>]+>", "", unescape(m.group(2))).strip()
-                        p = re.search(r'<p[^>]*>(.*?)</p>', block, re.S)
-                        snippet = re.sub(r"<[^>]+>", "", unescape(p.group(1))).strip() if p else ""
-                        if title or snippet:
-                            results.append({"title": title[:180], "url": link[:500], "snippet": snippet[:500]})
-                except Exception as e:
-                    return {"query": q, "results": [], "error": str(e)[:200]}
-                return {"query": q, "results": results, "source": "Bing 公开网页"}
+                return {"query": q, "results": self._web_search_results(q, limit), "source": "Bing 公开网页"}
             if name == "date_map_overview":
                 ref = data.get("reference") or {}
                 routes = [_dm_route_card(r) for r in (data.get("routes") or [])]
@@ -3124,6 +3169,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ProjectError("bad_request", "路线至少需要一个地点", 400)
                 payload = {"name": str(args.get("name") or "AI 约会路线")[:60],
                            "placeIds": ids, "editableByAll": bool(args.get("editableByAll"))}
+                if isinstance(args.get("legs"), list):
+                    payload["legs"] = [x for x in args.get("legs") if isinstance(x, dict)][:20]
                 if args.get("id"): payload["id"] = str(args.get("id"))
                 data = _dm_do("save_route", payload)
                 rid = payload.get("id")
@@ -3138,6 +3185,24 @@ class Handler(BaseHTTPRequestHandler):
                 r = _dm_route(args)
                 data = _dm_do("comment_route", {"routeId": r.get("id"), "text": args.get("text")})
                 return {"commented": r.get("name"), "comments": len(r.get("comments") or []) + 1,
+                        "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_transport_search":
+                frm = str(args.get("from") or "").strip()[:120]
+                to = str(args.get("to") or "").strip()[:120]
+                if not frm or not to:
+                    raise ProjectError("bad_request", "需要出发地和目的地", 400)
+                mode = str(args.get("mode") or "train").strip().lower()[:20]
+                labels = {"train": "高铁 火车 班次 时刻", "flight": "飞机 航班 时刻", "coach": "大巴 班车",
+                          "drive": "自驾 路线 时间", "taxi": "打车 费用", "subway": "地铁 路线", "walk": "步行 路线"}
+                date = str(args.get("date") or "").strip()[:20]
+                query = "%s 到 %s %s %s" % (frm, to, date, labels.get(mode, "交通 班次"))
+                return {"from": frm, "to": to, "mode": mode, "date": date, "query": query,
+                        "results": self._web_search_results(query, 6), "source": "Bing 公开网页"}
+
+            if name == "date_map_reset_empty":
+                data = _dm_do("reset_empty", {})
+                return {"reset": True, "places": 0, "routes": 0,
                         "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
 
             if name == "date_map_import_reference":

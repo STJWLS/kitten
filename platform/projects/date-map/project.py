@@ -214,6 +214,10 @@ class Project(JsonDocProject):
             r.setdefault("participants", [r.get("owner")])
             r.setdefault("editableByAll", False)
             r["commentCount"] = len(r.get("comments") or [])
+            if not isinstance(r.get("legs"), list):
+                ids = r.get("placeIds") or []
+                r["legs"] = [{"from": ids[i], "to": ids[i + 1], "mode": "unknown", "detail": ""}
+                             for i in range(max(0, len(ids) - 1))]
             r["isOwner"] = bool(user and r.get("owner") == user)
             r["canEdit"] = bool(user and (r["isOwner"] or r.get("editableByAll")))
             routes.append(r)
@@ -333,6 +337,12 @@ class Project(JsonDocProject):
             p["dianping"] = dp
             return data
 
+        if action == "reset_empty":
+            data["places"] = []
+            data["routes"] = []
+            data["referenceImportedAt"] = ""
+            return data
+
         if action == "import_reference":
             ref = data.get("reference") or _load_reference()
             if not ref:
@@ -374,11 +384,23 @@ class Project(JsonDocProject):
                 for c in comments:
                     if c["user"] not in parts:
                         parts.append(c["user"])
+                legs = []
+                for leg in (row.get("legs") or []):
+                    if not isinstance(leg, dict):
+                        continue
+                    legs.append({"from": str(leg.get("from") or ""), "to": str(leg.get("to") or ""),
+                                 "mode": str(leg.get("mode") or "unknown")[:20],
+                                 "detail": str(leg.get("detail") or "")[:300],
+                                 "url": str(leg.get("url") or "")[:500]})
+                if not legs:
+                    legs = [{"from": ids[i], "to": ids[i + 1], "mode": "unknown", "detail": ""}
+                            for i in range(max(0, len(ids) - 1))]
                 routes.append({
                     "id": rid, "owner": row.get("owner") or "kitten",
                     "name": str(row.get("name") or "参考路线")[:60],
                     "placeIds": ids, "editableByAll": bool(row.get("editableByAll")),
                     "comments": comments, "participants": parts,
+                    "legs": legs,
                     "note": str(row.get("note") or "")[:500],
                     "createdAt": now_iso(), "updatedAt": now_iso(),
                 })
@@ -394,8 +416,14 @@ class Project(JsonDocProject):
             ids = [x for x in ids if x in valid]
             if not ids:
                 raise ProjectError("bad_request", "路线至少需要一个地点", 400)
+            name_to_id = {str(p.get("name")): str(p.get("id")) for p in places}
+            valid_all = set(valid) | set(name_to_id)
+            def _leg_id(v):
+                x = str(v or "")
+                return x if x in valid else name_to_id.get(x, x)
             name = str(payload.get("name") or "我的约会路线").strip()[:60] or "我的约会路线"
             shared = bool(payload.get("editableByAll"))
+            raw_legs = payload.get("legs") if isinstance(payload.get("legs"), list) else []
             routes = data.setdefault("routes", [])
             old = next((r for r in routes if r.get("id") == rid), None) if rid else None
             if old:
@@ -406,6 +434,12 @@ class Project(JsonDocProject):
                 old.setdefault("participants", [owner])
                 old.setdefault("comments", [])
                 old.update({"name": name, "placeIds": ids, "updatedAt": now_iso()})
+                if raw_legs:
+                    old["legs"] = [{"from": _leg_id(x.get("from")), "to": _leg_id(x.get("to")),
+                                    "mode": str(x.get("mode") or "unknown")[:20],
+                                    "detail": str(x.get("detail") or "")[:300],
+                                    "url": str(x.get("url") or "")[:500]}
+                                   for x in raw_legs if isinstance(x, dict)][:20]
                 # 只有创建者能改共享编辑权限；协作者保存时保留原设置。
                 if owner == user:
                     old["editableByAll"] = shared
@@ -414,8 +448,19 @@ class Project(JsonDocProject):
             else:
                 if rid:
                     raise ProjectError("not_found", "路线不存在", 404)
+                legs = []
+                for x in raw_legs:
+                    if isinstance(x, dict):
+                        legs.append({"from": _leg_id(x.get("from")), "to": _leg_id(x.get("to")),
+                                     "mode": str(x.get("mode") or "unknown")[:20],
+                                     "detail": str(x.get("detail") or "")[:300],
+                                     "url": str(x.get("url") or "")[:500]})
+                if not legs:
+                    legs = [{"from": ids[i], "to": ids[i + 1], "mode": "unknown", "detail": ""}
+                            for i in range(max(0, len(ids) - 1))]
                 routes.append({"id": _sid("route"), "owner": user, "name": name,
                                "placeIds": ids, "editableByAll": shared,
+                               "legs": legs,
                                "comments": [], "participants": [user],
                                "createdAt": now_iso(), "updatedAt": now_iso()})
             return data
