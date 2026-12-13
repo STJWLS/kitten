@@ -55,9 +55,9 @@ def handle(handler, method, path, parsed):
                 raise ProjectError("bad_request", "需要 q", 400)
             checkin = str((q.get("checkin") or [""])[0]).strip()[:10]
             checkout = str((q.get("checkout") or [""])[0]).strip()[:10]
-            rows = handler._ctrip_hotel_search_bs4(query, checkin, checkout)
+            pack = handler._ctrip_hotel_search_bs4(query, checkin, checkout)
             return handler._json(ok(kind="hotel", source="携程公开酒店详情（BS4 批量）", query=query,
-                                   results=rows, mode="batch"))
+                                   results=pack.get("results", []), skipped=pack.get("skipped", []), mode="batch"))
         raise ProjectError("bad_request", "type 只支持 train/hotel", 400)
 
     if method == "GET" and path == "/api/date-map/train-stops":
