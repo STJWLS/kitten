@@ -23,6 +23,31 @@ def _place(handler, name):
 
 
 def handle(handler, method, path, parsed):
+    if method == "GET" and path == "/api/date-map/ctrip":
+        user = handler._require_user()
+        if not handler._can_access(user, "date-map"):
+            raise ProjectError("forbidden", "没有心动坐标访问权限", 403)
+        q = parse_qs(parsed.query or "")
+        kind = str((q.get("type") or ["train"])[0]).strip().lower()[:20]
+        if kind == "train":
+            frm = str((q.get("from") or [""])[0]).strip()[:120]
+            to = str((q.get("to") or [""])[0]).strip()[:120]
+            date = str((q.get("date") or [""])[0]).strip()[:20]
+            if not frm or not to:
+                raise ProjectError("bad_request", "需要 from 和 to", 400)
+            rows = handler._ctrip_public_train_search(frm, to, date)
+            return handler._json(ok(kind="train", source="携程公开时刻表", from_city=frm, to=to, date=date,
+                                   query="%s → %s %s" % (frm, to, date),
+                                   results=[{"title": x["title"], "snippet": "携程公开时刻表", "url": x["url"]} for x in rows[:20]],
+                                   trains=rows[:20]))
+        if kind == "hotel":
+            query = str((q.get("q") or q.get("query") or [""])[0]).strip()[:80]
+            if not query:
+                raise ProjectError("bad_request", "需要 q", 400)
+            rows = handler._ctrip_hotel_suggest(query, 12)
+            return handler._json(ok(kind="hotel", source="携程公开酒店联想", query=query, results=rows))
+        raise ProjectError("bad_request", "type 只支持 train/hotel", 400)
+
     if method == "GET" and path == "/api/date-map/hotel-suggest":
         user = handler._require_user()
         if not handler._can_access(user, "date-map"):

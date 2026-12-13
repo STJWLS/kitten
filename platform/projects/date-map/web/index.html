@@ -216,6 +216,17 @@
   .dm-transport-result .s { font-size:10px; color:#a2868b; line-height:1.5; margin-top:3px; }
   .dm-transport-result .u { font-size:9px; color:#b59b9f; font-family:var(--mono); margin-top:3px; word-break:break-all; }
   #transport-modal { z-index: 3000 !important; }
+  #travel-modal { z-index: 3000 !important; }
+  .dm-travel-tabs { margin: 2px 0 12px; }
+  .dm-travel-form { display:grid; grid-template-columns: 1fr 1fr 150px auto; gap:7px; align-items:end; margin-bottom:10px; }
+  .dm-travel-form.hotel { grid-template-columns: 1fr auto; }
+  .dm-travel-form label { display:block; font-size:10px; color:#a18a8e; margin-bottom:3px; }
+  .dm-train-result { display:flex; align-items:center; gap:10px; border:1px solid #f0e2db; border-radius:11px; background:#fffdfa; padding:8px 10px; margin-bottom:6px; }
+  .dm-train-no { font-family:var(--mono); font-weight:700; font-size:12px; color:#8f3e55; width:58px; }
+  .dm-train-times { font-family:var(--mono); font-size:13px; color:#5d4147; flex:1; }
+  .dm-train-times small { font-size:9px; color:#b59b9f; }
+  .dm-source-badge { font-size:9px; color:#a0784b; border:1px solid #ead6c1; background:#fff8ef; border-radius:999px; padding:2px 7px; }
+  @media (max-width:700px) { .dm-travel-form { grid-template-columns:1fr 1fr; } .dm-travel-form .btn { grid-column:span 2; } }
 
   @media (max-width: 980px) {
     .dm-page { padding: 14px 12px 28px; }
@@ -259,7 +270,7 @@
         <span class="spacer"></span>
         <span class="dm-mini">点击地图选点</span>
         <input class="input dm-search" id="place-search" placeholder="搜索地点…" autocomplete="off">
-        <button class="btn ghost sm" id="hotel-btn">🏨 酒店</button>
+        <button class="btn ghost sm" id="ctrip-btn">✈️ 携程</button>
         <button class="btn primary sm dm-add-btn" id="add-place-btn">＋ 添加地点</button>
       </div>
       <div class="dm-map-wrap">
@@ -341,6 +352,24 @@
     </div>
   </div>
 </div>
+
+<!-- 携程统一入口 -->
+<div class="modal hidden" id="travel-modal">
+  <div class="modal-box dm-modal-box">
+    <div class="modal-head dm-modal-head">
+      <div><h2>携程 · 行程与酒店</h2><div class="sub">公开页面/接口 · 无需登录 · 高铁时刻与酒店联想统一查询</div></div>
+      <button class="dm-modal-close" data-close="travel-modal">×</button>
+    </div>
+    <div class="dm-modal-body">
+      <div class="tabs dm-travel-tabs" id="travel-tabs">
+        <button class="tab active" data-travel="train">🚄 高铁车次</button>
+        <button class="tab" data-travel="hotel">🏨 酒店</button>
+      </div>
+      <div id="travel-form-wrap"></div>
+      <div id="travel-results"></div>
+    </div>
+  </div>
+</div>
 <!-- 单条提示 -->
 <div class="dm-toast" id="toast"></div>
 
@@ -355,7 +384,7 @@
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}, ai:{emoji:"🤖",name:"AI 助手"}};
   const TRANSPORT_MODES = [["train","🚄 高铁"],["flight","✈️ 飞机"],["coach","🚌 大巴"],["drive","🚗 自驾"],["taxi","🚕 打车"],["subway","🚇 地铁"],["walk","🚶 步行"],["unknown","— 未设置"]];
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[] };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[], travelTab:"train", travelResults:[], travelBusy:false };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -631,7 +660,8 @@
   // ---------- events ----------
   function bind() {
     $("#add-place-btn").addEventListener("click", () => setAddMode(!S.addMode));
-    $("#hotel-btn").addEventListener("click", openHotelModal);
+    $("#ctrip-btn").addEventListener("click", () => openTravelModal("train"));
+    $("#travel-modal").addEventListener("click", onTravelClick);
     $("#hotel-modal").addEventListener("click", e => {
       if (e.target.closest("[data-close]")) { closeModal("hotel-modal"); return; }
       if (e.target.closest("#hotel-search")) { searchHotels(); return; }
@@ -703,6 +733,59 @@
     if (editing && !editing.canEdit) { toast("这条路线只有创建者可以修改", true); return; }
     if (S.draft.includes(id)) { toast("这个地点已经在路线里了"); return; }
     S.draft.push(id); switchTab("routes"); renderRoutes(); drawDraftRoute(); toast("已加入路线 · " + routeTown().length + " 站");
+  }
+  function openTravelModal(tab) {
+    S.travelTab = tab || "train";
+    $("#travel-modal").classList.remove("hidden");
+    renderTravelModal();
+  }
+  function renderTravelModal() {
+    document.querySelectorAll("#travel-tabs .tab").forEach(x => x.classList.toggle("active", x.dataset.travel === S.travelTab));
+    const wrap = $("#travel-form-wrap");
+    if (S.travelTab === "train") {
+      wrap.innerHTML = '<div class="dm-travel-form"><div><label>出发地</label><input class="input" id="travel-from" placeholder="例如 上海虹桥"></div><div><label>目的地</label><input class="input" id="travel-to" placeholder="例如 徐州东"></div><div><label>日期</label><input class="input" type="date" id="travel-date" value="' + esc(S.transportDate || new Date().toISOString().slice(0,10)) + '"></div><button class="btn primary" id="travel-search-btn">查询车次</button></div>';
+    } else {
+      wrap.innerHTML = '<div class="dm-travel-form hotel"><div><label>城市 / 商圈 / 酒店</label><input class="input" id="travel-hotel-q" placeholder="例如 上海陆家嘴"></div><button class="btn primary" id="travel-search-btn">查询酒店</button></div>';
+    }
+    $("#travel-results").innerHTML = '<div class="empty dm-empty">选择上方类型，输入关键词查询携程公开数据。</div>';
+  }
+  async function searchTravel() {
+    if (S.travelBusy) return; S.travelBusy = true;
+    const box = $("#travel-results"); box.innerHTML = '<div class="empty dm-empty">查询中…</div>';
+    try {
+      if (S.travelTab === "train") {
+        const frm = ($("#travel-from").value || "").trim(), to = ($("#travel-to").value || "").trim();
+        const date = $("#travel-date").value || "";
+        if (!frm || !to) { toast("请输入出发地和目的地", true); return; }
+        const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"train", from:frm, to:to, date:date}).toString());
+        S.travelResults = j.trains || [];
+        if (!S.travelResults.length) { box.innerHTML = '<div class="empty dm-empty">没有查询到公开车次，换个站名或日期试试。</div>'; return; }
+        box.innerHTML = '<div class="note">来源：携程公开时刻表 · 实际购票请以携程/12306为准</div><div class="list">' + S.travelResults.map(x => '<div class="dm-train-result"><span class="dm-train-no">' + esc(x.train) + '</span><span class="dm-train-times">' + esc(x.depart) + ' <small>→</small> ' + esc(x.arrive) + '</span><span class="dm-source-badge">携程</span></div>').join("") + '</div>';
+      } else {
+        const q = ($("#travel-hotel-q").value || "").trim();
+        if (!q) { toast("请输入城市/商圈/酒店", true); return; }
+        const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"hotel", q:q}).toString());
+        S.travelResults = (j.results || []).filter(x => x.type === "Hotel" && Number(x.lat) && Number(x.lon));
+        if (!S.travelResults.length) { box.innerHTML = '<div class="empty dm-empty">没有带坐标的酒店候选，换个城市/商圈试试。</div>'; return; }
+        box.innerHTML = '<div class="note">来源：携程公开酒店联想 · 坐标由高德补全 · 价格/房态请以携程实时页为准</div><div class="list">' + S.travelResults.map((h, i) => '<div class="row dm-transport-result" data-travel-hotel="' + i + '"><div class="grow"><div class="t">' + esc(h.name || "酒店") + '</div><div class="s">' + esc(h.displayName || h.cityName || "") + '</div></div><span class="dm-source-badge">携程</span></div>').join("") + '</div>';
+      }
+    } catch (e) { box.innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>'; }
+    finally { S.travelBusy = false; }
+  }
+  async function onTravelClick(e) {
+    if (e.target.closest("[data-close]")) { closeModal("travel-modal"); return; }
+    const tab = e.target.closest("[data-travel]");
+    if (tab) { S.travelTab = tab.dataset.travel; renderTravelModal(); return; }
+    if (e.target.closest("#travel-search-btn")) { searchTravel(); return; }
+    const pick = e.target.closest("[data-travel-hotel]");
+    if (pick) {
+      const h = S.travelResults[Number(pick.dataset.travelHotel)];
+      if (!h) return;
+      try {
+        await act("add_place", {name: h.name || "酒店", category: "其他", lat: Number(h.lat), lng: Number(h.lon), address: h.displayName || h.cityName || "", note: "携程公开酒店联想；坐标高德补全，价格/房态以携程为准。"});
+        toast("酒店已加入地图");
+      } catch (err) { toast(err.message, true); }
+    }
   }
   function openHotelModal() {
     $("#hotel-modal").classList.remove("hidden");

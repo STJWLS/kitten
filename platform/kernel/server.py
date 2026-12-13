@@ -2272,6 +2272,10 @@ class Handler(BaseHTTPRequestHandler):
                  "required": ["text"]}},
             {"name": "date_map_import_reference", "description": "把参考资料中的城市/地点/路线导入心动坐标地图，用于复原聊天记录里的候选方案",
              "parameters": {"type": "object", "properties": {}}},
+            {"name": "date_map_ctrip_search", "description": "携程统一查询入口：type=train 查高铁/火车，type=hotel 查酒店候选；均使用公开页面/接口，不需要登录",
+             "parameters": {"type": "object", "properties": {"type": {"type": "string", "description": "train 或 hotel"},
+                 "from": {"type": "string"}, "to": {"type": "string"}, "date": {"type": "string"},
+                 "query": {"type": "string"}}, "required": ["type"]}},
             {"name": "date_map_hotel_suggest", "description": "通过携程公开酒店联想接口查询城市/商圈/酒店候选（无需登录）",
              "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
                  "required": ["query"]}},
@@ -3366,6 +3370,26 @@ class Handler(BaseHTTPRequestHandler):
                 data = _dm_do("comment_route", {"routeId": r.get("id"), "text": args.get("text"), "as_ai": True})
                 return {"commented": r.get("name"), "comments": len(r.get("comments") or []) + 1,
                         "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_ctrip_search":
+                kind = str(args.get("type") or "train").lower()
+                if kind == "train":
+                    frm = str(args.get("from") or "").strip()[:120]
+                    to = str(args.get("to") or "").strip()[:120]
+                    date = str(args.get("date") or "").strip()[:20]
+                    if not frm or not to:
+                        raise ProjectError("bad_request", "火车查询需要 from 和 to", 400)
+                    rows = self._ctrip_public_train_search(frm, to, date)
+                    return {"kind": "train", "source": "携程公开时刻表", "from": frm, "to": to, "date": date,
+                            "results": [{"title": x["title"], "url": x["url"], "snippet": "携程公开时刻表"} for x in rows[:20]],
+                            "trains": rows[:20]}
+                if kind == "hotel":
+                    q = str(args.get("query") or args.get("q") or "").strip()[:80]
+                    if not q:
+                        raise ProjectError("bad_request", "酒店查询需要 query", 400)
+                    return {"kind": "hotel", "source": "携程公开酒店联想", "query": q,
+                            "results": self._ctrip_hotel_suggest(q, 12)}
+                raise ProjectError("bad_request", "type 只支持 train/hotel", 400)
 
             if name == "date_map_hotel_suggest":
                 q = str(args.get("query") or "").strip()[:80]
