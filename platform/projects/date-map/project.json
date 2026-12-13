@@ -1,1 +1,45 @@
-{"id":"date-map","parent":"root","order":25,"title":"心动坐标","icon":"💗","desc":"双人约会地图：一起选点、打分、写评论、排路线；大众点评热度实时刷新，更新会通知所有参与过该地点的人。","base":"json-doc","capabilities":["state","action","audit","crud"],"acl":{"read":["kitten","puppy"],"write":["kitten","puppy"]},"view":{"kind":"custom","dir":"web"},"path":"/date-map/","tags":["约会","地图","生活","协作"],"ui":{"theme":{"accent":"#bf5f78"}},"data":{"kind":"service","note":"心动坐标：地点、评分、评论、点评快照与路线，均落在项目 doc"}}
+{
+  "id": "date-map",
+  "parent": "root",
+  "order": 25,
+  "title": "心动坐标",
+  "icon": "💗",
+  "desc": "双人约会地图：一起选点、打分、写评论、排路线；路线全员可见、可评论，并支持设置共同编辑；大众点评热度实时刷新，更新会通知所有参与过该地点的人。",
+  "base": "json-doc",
+  "capabilities": [
+    "state",
+    "action",
+    "audit",
+    "crud"
+  ],
+  "acl": {
+    "read": [
+      "kitten",
+      "puppy"
+    ],
+    "write": [
+      "kitten",
+      "puppy"
+    ]
+  },
+  "view": {
+    "kind": "custom",
+    "dir": "web"
+  },
+  "path": "/date-map/",
+  "tags": [
+    "约会",
+    "地图",
+    "生活",
+    "协作"
+  ],
+  "ui": {
+    "theme": {
+      "accent": "#bf5f78"
+    }
+  },
+  "data": {
+    "kind": "service",
+    "note": "心动坐标：地点、评分、评论、点评快照与路线，均落在项目 doc"
+  }
+}

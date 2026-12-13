@@ -155,6 +155,31 @@ class Project(JsonDocProject):
         if user not in parts:
             parts.append(user)
 
+    def _find_route(self, data, route_id):
+        rid = str(route_id or "")
+        for r in data.get("routes") or []:
+            if str(r.get("id")) == rid:
+                return r
+        raise ProjectError("not_found", "路线不存在", 404)
+
+    def _join_route(self, route, user):
+        parts = route.setdefault("participants", [])
+        if user not in parts:
+            parts.append(user)
+
+    def _notify_route(self, route, actor, text):
+        targets = [u for u in (route.get("participants") or []) if u in USERS and u != actor]
+        for u in targets:
+            try:
+                notifications.notify(
+                    u, "date-map", "date-map_route_comment", "心动坐标 · 路线评论",
+                    "%s 评论了路线「%s」：%s" % (actor, route.get("name"), text[:80]),
+                    "/date-map/", actor=actor,
+                    meta={"routeId": route.get("id"), "routeName": route.get("name")},
+                )
+            except Exception:
+                pass
+
     def present(self, data, user=None):
         out = copy.deepcopy(data) if isinstance(data, dict) else self.default_state()
         out["me"] = user
@@ -170,8 +195,16 @@ class Project(JsonDocProject):
             p["commentCount"] = len(p.get("comments") or [])
             places.append(p)
         out["places"] = places
-        if user:
-            out["routes"] = [r for r in (out.get("routes") or []) if r.get("owner") == user]
+        routes = []
+        for r in out.get("routes") or []:
+            r.setdefault("comments", [])
+            r.setdefault("participants", [r.get("owner")])
+            r.setdefault("editableByAll", False)
+            r["commentCount"] = len(r.get("comments") or [])
+            r["isOwner"] = bool(user and r.get("owner") == user)
+            r["canEdit"] = bool(user and (r["isOwner"] or r.get("editableByAll")))
+            routes.append(r)
+        out["routes"] = routes
         return out
 
     # ---------------- actions ----------------
@@ -296,18 +329,55 @@ class Project(JsonDocProject):
             if not ids:
                 raise ProjectError("bad_request", "路线至少需要一个地点", 400)
             name = str(payload.get("name") or "我的约会路线").strip()[:60] or "我的约会路线"
+            shared = bool(payload.get("editableByAll"))
             routes = data.setdefault("routes", [])
-            old = next((r for r in routes if r.get("id") == rid and r.get("owner") == user), None) if rid else None
+            old = next((r for r in routes if r.get("id") == rid), None) if rid else None
             if old:
+                owner = str(old.get("owner") or "")
+                can_edit = owner == user or bool(old.get("editableByAll"))
+                if not can_edit:
+                    raise ProjectError("forbidden", "这条路线只允许创建者编辑", 403)
+                old.setdefault("participants", [owner])
+                old.setdefault("comments", [])
                 old.update({"name": name, "placeIds": ids, "updatedAt": now_iso()})
+                # 只有创建者能改共享编辑权限；协作者保存时保留原设置。
+                if owner == user:
+                    old["editableByAll"] = shared
+                if user not in old["participants"]:
+                    old["participants"].append(user)
             else:
+                if rid:
+                    raise ProjectError("not_found", "路线不存在", 404)
                 routes.append({"id": _sid("route"), "owner": user, "name": name,
-                               "placeIds": ids, "createdAt": now_iso(), "updatedAt": now_iso()})
+                               "placeIds": ids, "editableByAll": shared,
+                               "comments": [], "participants": [user],
+                               "createdAt": now_iso(), "updatedAt": now_iso()})
             return data
 
         if action == "delete_route":
             rid = str(payload.get("id") or "")
-            data["routes"] = [r for r in (data.get("routes") or []) if not (r.get("id") == rid and r.get("owner") == user)]
+            r = self._find_route(data, rid)
+            if r.get("owner") != user:
+                raise ProjectError("forbidden", "只有创建者可以删除路线", 403)
+            data["routes"] = [x for x in (data.get("routes") or []) if x.get("id") != rid]
+            return data
+
+        if action == "comment_route":
+            r = self._find_route(data, payload.get("routeId"))
+            text = str(payload.get("text") or "").strip()[:400]
+            if not text:
+                raise ProjectError("bad_request", "评论不能为空", 400)
+            r.setdefault("comments", []).append({
+                "id": _sid("rc"), "user": user, "text": text, "at": now_iso(),
+            })
+            self._notify_route(r, user, text)
+            self._join_route(r, user)
+            return data
+
+        if action == "delete_route_comment":
+            r = self._find_route(data, payload.get("routeId"))
+            cid = str(payload.get("commentId") or "")
+            r["comments"] = [c for c in (r.get("comments") or []) if not (c.get("id") == cid and c.get("user") == user)]
             return data
 
         return None

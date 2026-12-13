@@ -176,6 +176,26 @@
   .leaflet-container { font-family: inherit; }
   .leaflet-control-attribution { font-size: 9px !important; background: rgba(255,250,244,.75) !important; }
   .dm-user-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #947a7f; }
+  .dm-route-shared { display:flex; align-items:center; gap:7px; margin-top:7px; font-size:11px; color:#9d858a; }
+  .dm-route-shared input { accent-color: var(--dm-rose); }
+  .dm-route-readonly { margin-top:7px; font-size:10.5px; color:#b58d94; }
+  .dm-route-card-top { display:flex; align-items:center; gap:6px; }
+  .dm-route-card-top b { font-size:12.5px; color:#5d4147; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dm-route-badge { flex:none; font-size:9px; border-radius:999px; padding:1px 6px; background:#f8e8e5; color:#b06b7c; }
+  .dm-route-badge.private { background:#f2ece4; color:#a1907b; }
+  .dm-saved-route { position:relative; }
+  .dm-saved-route .meta { font-size:10px; color:#a78f93; display:block; margin-top:3px; }
+  .dm-saved-route .dm-comment-line { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .dm-comment-btn { border:1px solid #efdcd7; background:#fff; color:#b17b87; border-radius:999px; padding:2px 8px; font:inherit; font-size:10px; cursor:pointer; }
+  .dm-comment-btn:hover { background:#fff4f3; color:#934d5f; }
+  .dm-comment-count { font-size:10px; color:#b49b9e; }
+  .dm-route-detail-stops { display:flex; flex-direction:column; gap:6px; }
+  .dm-route-detail-stop { display:flex; align-items:center; gap:9px; padding:8px 10px; border:1px solid #f0e2db; border-radius:11px; background:#fffdfa; }
+  .dm-route-detail-stop .n { width:23px; height:23px; border-radius:50%; background:var(--dm-rose); color:#fff; display:flex; align-items:center; justify-content:center; font-size:10px; font-family:var(--mono); flex:none; }
+  .dm-route-detail-stop .t { font-size:12.5px; font-weight:650; color:#5d4147; }
+  .dm-route-detail-stop .s { font-size:10px; color:#a78f93; margin-top:2px; }
+  #route-modal { z-index: 3000 !important; }
+
   @media (max-width: 980px) {
     .dm-page { padding: 14px 12px 28px; }
     .dm-hero { flex-direction: column; align-items: stretch; padding: 20px; }
@@ -271,6 +291,14 @@
   </div>
 </div>
 
+
+<!-- 路线详情 -->
+<div class="modal hidden" id="route-modal">
+  <div class="modal-box dm-modal-box">
+    <div class="dm-modal-head" id="route-head"></div>
+    <div class="dm-modal-body" id="route-body"></div>
+  </div>
+</div>
 <!-- 单条提示 -->
 <div class="dm-toast" id="toast"></div>
 
@@ -284,7 +312,7 @@
   const CAT_COLOR = {"街景散步":"#bf5f78","咖啡小店":"#b47a48","看展":"#6e7fa5","公园绿地":"#668f70","老建筑":"#8d6f62","夜晚小吃":"#b55258","甜点":"#c982a1","其他":"#8d7b74"};
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}};
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], notices:[], noticeUnread:0, map:null, markers:null, routeLine:null, tempMarker:null };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], notices:[], noticeUnread:0, map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -326,6 +354,7 @@
     S.savedRoutes = S.data.routes || [];
     if (S.detail && !placeById(S.detail)) S.detail = null;
     if (S.selected && !placeById(S.selected)) S.selected = null;
+    if (S.routeDetail && !S.savedRoutes.find(r => r.id === S.routeDetail)) S.routeDetail = null;
     renderAll();
   }
   async function act(action, payload) {
@@ -440,15 +469,33 @@
         '<button class="dm-card-route" data-add-route="' + esc(p.id) + '">＋路线</button></article>';
     }).join("");
   }
+  function currentEditingRoute() { return S.editingRouteId ? S.savedRoutes.find(r => r.id === S.editingRouteId) : null; }
   function renderRoutes() {
     const el = $("#routes-panel");
+    const editing = currentEditingRoute();
+    if (!editing && S.editingRouteId) S.editingRouteId = null;
+    if (editing) { S.draftCanEdit = !!editing.canEdit; S.routeShared = !!editing.editableByAll; }
+    const canEdit = !editing || !!editing.canEdit;
     const stops = routeTown();
     let total = 0; for (let i=1;i<stops.length;i++) total += dist(stops[i-1], stops[i]);
-    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 大众点评 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div><div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div></div>').join("") : '<div class="dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
-    const totalHtml = stops.length ? '<div class="dm-route-total">步行约 <b>' + (total*1.18).toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(total*1.18/4.8*60)) + ' 分钟 · 按步行距离粗算</span></div><div class="dm-route-save"><input id="route-name" maxlength="60" placeholder="给这条路线起个名字" value="' + esc(S.draftName || "") + '"><button class="dm-btn-primary" id="save-route">保存路线</button></div>' : "";
-    const savedHtml = S.savedRoutes.length ? S.savedRoutes.map(r => '<div class="dm-saved-route" data-load-route="' + esc(r.id) + '"><span class="dm-saved-del" data-del-route="' + esc(r.id) + '">删除</span><b>' + esc(r.name) + '</b><span>' + (r.placeIds||[]).map(id => { const p=placeById(id); return p?p.name:"?"; }).join(" → ") + ' · ' + fmtTime(r.updatedAt) + '</span></div>').join("") : '<div class="dm-empty" style="padding:18px 8px">还没有保存过路线</div>';
-    el.innerHTML = '<div class="dm-side-head"><span class="k">手动路线 · ' + stops.length + ' 站</span><button class="link" id="clear-route">清空</button></div>' + draftHtml + totalHtml +
-      '<div class="dm-section-label">已保存</div>' + savedHtml + (stops.length ? '<button class="dm-btn-ghost" id="load-default" style="margin-top:9px;width:100%">＋ 从地点列表继续加站</button>' : "");
+    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 大众点评 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div>' + (canEdit ? '<div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div>' : '') + '</div>').join("") : '<div class="dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
+    let saveHtml = '';
+    if (stops.length) {
+      const other = S.me === 'kitten' ? 'puppy' : 'kitten';
+      saveHtml = '<div class="dm-route-total">步行约 <b>' + (total*1.18).toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(total*1.18/4.8*60)) + ' 分钟 · 按步行距离粗算</span></div>' +
+        (canEdit ? '<label class="dm-route-shared"><input type="checkbox" id="route-shared" ' + (S.routeShared ? 'checked' : '') + '> 允许 ' + esc(other) + ' 一起编辑这条路线</label>' : '<div class="dm-route-readonly">这是一条只读路线，只有创建者可以修改</div>') +
+        '<div class="dm-route-save"><input id="route-name" maxlength="60" placeholder="给这条路线起个名字" value="' + esc(S.draftName || "") + '"><button class="dm-btn-primary" id="save-route" ' + (canEdit ? '' : 'disabled') + '>' + (editing ? '更新路线' : '保存路线') + '</button></div>';
+      if (editing) saveHtml += '<div class="dm-route-readonly">正在编辑「' + esc(editing.name) + '」 · ' + (editing.canEdit ? '可保存修改' : '只读') + '</div>';
+    }
+    const savedHtml = S.savedRoutes.length ? S.savedRoutes.map(r => {
+      const owner = userLabel(r.owner);
+      const badge = r.editableByAll ? '<span class="dm-route-badge">共同编辑</span>' : '<span class="dm-route-badge private">仅本人编辑</span>';
+      const del = r.isOwner ? '<span class="dm-saved-del" data-del-route="' + esc(r.id) + '">删除</span>' : '';
+      const stopsText = (r.placeIds||[]).map(id => { const p=placeById(id); return p?p.name:"?"; }).join(" → ");
+      return '<div class="dm-saved-route" data-load-route="' + esc(r.id) + '"><div class="dm-route-card-top"><b>' + esc(r.name) + '</b>' + badge + del + '</div><span class="meta">由 ' + owner + ' · ' + (r.placeIds||[]).length + ' 站 · ' + fmtTime(r.updatedAt) + '</span><span class="meta">' + esc(stopsText) + '</span><div class="dm-comment-line"><button class="dm-comment-btn" data-route-comment="' + esc(r.id) + '">💬 ' + (r.commentCount||0) + ' 条评论</button><span class="dm-comment-count">点击卡片载入' + (r.canEdit ? ' / 可编辑' : ' / 只读') + '</span></div></div>';
+    }).join("") : '<div class="dm-empty" style="padding:18px 8px">还没有人保存路线，做第一个吧</div>';
+    el.innerHTML = '<div class="dm-side-head"><span class="k">路线 · ' + stops.length + ' 站' + (editing ? ' · 编辑中' : '') + '</span><button class="link" id="clear-route">清空</button></div>' + draftHtml + saveHtml +
+      '<div class="dm-section-label">大家保存的路线</div>' + savedHtml + (stops.length ? '<button class="dm-btn-ghost" id="load-default" style="margin-top:9px;width:100%">＋ 从地点列表继续加站</button>' : "");
   }
   function renderNotices() {
     if (S.tab !== "notices") return;
@@ -458,7 +505,7 @@
     el.innerHTML = head + S.notices.map(n => '<div class="dm-notice ' + (n.read?'':'unread') + '"><div class="t">' + esc(n.title || "心动坐标") + '</div><div class="b">' + esc(n.body || "") + '</div><div class="d">' + fmtTime(n.created) + (n.actor ? ' · ' + esc(userLabel(n.actor)) : '') + '</div>' + (n.read?'':'<span class="dot"></span>') + '</div>').join("");
   }
   function renderAll() {
-    renderStats(); renderPlaces(); renderRoutes(); renderNotices(); renderMap(); renderDetailIfOpen();
+    renderStats(); renderPlaces(); renderRoutes(); renderNotices(); renderMap(); renderDetailIfOpen(); renderRouteDetailIfOpen();
   }
 
   // ---------- detail ----------
@@ -484,6 +531,30 @@
   }
   function renderDetailIfOpen() {
     if (!$("#detail-modal").classList.contains("hidden")) openDetail();
+  }
+
+  function routeById(id) { return S.savedRoutes.find(r => r.id === id); }
+  function openRouteDetail(id) {
+    if (!routeById(id)) return;
+    S.routeDetail = id; renderRouteDetail(); $("#route-modal").classList.remove("hidden");
+  }
+  function renderRouteDetail() {
+    const r = routeById(S.routeDetail); if (!r) { closeModal("route-modal"); return; }
+    const stops = (r.placeIds || []).map(id => placeById(id)).filter(Boolean);
+    let total = 0; for (let i=1;i<stops.length;i++) total += dist(stops[i-1], stops[i]);
+    const owner = userLabel(r.owner);
+    const perm = r.editableByAll ? "允许双方一起编辑" : "仅创建者可编辑";
+    const stopsHtml = stops.length ? stops.map((p,i) => '<div class="dm-route-detail-stop"><div class="n">' + (i+1) + '</div><div><div class="t">' + esc(p.name) + '</div><div class="s">' + esc(p.category) + ' · ' + esc(p.address || "位置待补充") + '</div></div></div>').join("") : '<div class="dm-empty">路线里的地点已被删除</div>';
+    const comments = (r.comments || []).slice().reverse().map(c => '<div class="dm-comment"><div class="dm-comment-top"><b>' + esc(userLabel(c.user)) + '</b><span>' + fmtTime(c.at) + '</span></div><div class="dm-comment-text">' + esc(c.text) + '</div></div>').join("") || '<div class="dm-empty" style="padding:10px 0">还没有人评论这条路线，说说你们的安排吧</div>';
+    $("#route-head").innerHTML = '<div><h2>🗺 ' + esc(r.name) + '</h2><div class="sub">由 ' + owner + ' 创建 · ' + perm + ' · ' + (r.placeIds||[]).length + ' 站</div></div><button class="dm-modal-close" data-close="route-modal">×</button>';
+    $("#route-body").innerHTML = '<div class="dm-route-total">步行约 <b>' + (total*1.18).toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(total*1.18/4.8*60)) + ' 分钟</span></div>' +
+      '<div class="dm-section-label">路线站点</div><div class="dm-route-detail-stops">' + stopsHtml + '</div>' +
+      '<div class="dm-section-label">路线评论 · ' + (r.commentCount||0) + '</div>' + comments +
+      '<div class="dm-comment-form"><input id="route-comment-input" maxlength="400" placeholder="对这条路线说点什么…"><button class="dm-btn-primary" id="route-comment-send">发送</button></div>' +
+      '<div class="dm-detail-actions">' + (r.canEdit ? '<button class="dm-btn-primary" id="route-load-edit">载入路线编辑器</button>' : '') + (r.isOwner ? '<button class="dm-btn-ghost" id="route-delete">删除路线</button>' : '') + '</div>';
+  }
+  function renderRouteDetailIfOpen() {
+    if (!$("#route-modal").classList.contains("hidden") && S.routeDetail) renderRouteDetail();
   }
   function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.add("hidden"); }
   function openAddModal(latlng) {
@@ -518,15 +589,18 @@
       if (up) { const i = Number(up.dataset.routeUp); if (i>0) { [S.draft[i-1],S.draft[i]]=[S.draft[i],S.draft[i-1]]; renderRoutes(); drawDraftRoute(); } return; }
       if (down) { const i = Number(down.dataset.routeDown); if (i<S.draft.length-1) { [S.draft[i+1],S.draft[i]]=[S.draft[i],S.draft[i+1]]; renderRoutes(); drawDraftRoute(); } return; }
       if (del) { S.draft.splice(Number(del.dataset.routeDel),1); renderRoutes(); drawDraftRoute(); return; }
-      if (e.target.closest("#clear-route")) { S.draft = []; renderRoutes(); drawDraftRoute(); toast("路线已清空"); return; }
-      if (e.target.closest("#load-default")) { S.tab = "places"; document.querySelectorAll(".dm-side-tab").forEach(x=>x.classList.toggle("active", x.dataset.tab==="places")); $("#places-panel").classList.remove("hidden"); $("#routes-panel").classList.add("hidden"); $("#notices-panel").classList.add("hidden"); return; }
+      if (e.target.closest("#clear-route")) { S.draft = []; S.editingRouteId = null; S.routeShared = false; S.draftName = ""; S.draftCanEdit = true; renderRoutes(); drawDraftRoute(); toast("路线草稿已清空"); return; }
+      if (e.target.closest("#load-default")) { switchTab("places"); return; }
       if (e.target.closest("#save-route")) { const name = ($("#route-name") && $("#route-name").value || "").trim() || "我的约会路线"; saveRoute(name); return; }
+      const comment = e.target.closest("[data-route-comment]"); if (comment) { e.stopPropagation(); openRouteDetail(comment.dataset.routeComment); return; }
       const rd = e.target.closest("[data-del-route]"); if (rd) { e.stopPropagation(); deleteRoute(rd.dataset.delRoute); return; }
-      const load = e.target.closest("[data-load-route]"); if (load) { const r = S.savedRoutes.find(x=>x.id===load.dataset.loadRoute); if (r) { S.draft = (r.placeIds||[]).filter(id=>placeById(id)); S.draftName = r.name; renderRoutes(); drawDraftRoute(); toast("已载入路线：" + r.name); } return; }
+      const load = e.target.closest("[data-load-route]"); if (load) { loadRoute(load.dataset.loadRoute); return; }
     });
+    $("#routes-panel").addEventListener("change", e => { if (e.target && e.target.id === "route-shared") S.routeShared = !!e.target.checked; });
     $("#notices-panel").addEventListener("click", e => { if (e.target.closest("#read-notices")) markNoticesRead(); });
     $("#add-form").addEventListener("submit", submitPlace);
     $("#detail-modal").addEventListener("click", onDetailClick);
+    $("#route-modal").addEventListener("click", onRouteClick);
     document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.close)));
     document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.add("hidden"); }));
     window.addEventListener("resize", () => { if (S.map) S.map.invalidateSize(); });
@@ -548,17 +622,51 @@
   }
   function addToDraft(id) {
     if (!placeById(id)) return;
+    const editing = currentEditingRoute();
+    if (editing && !editing.canEdit) { toast("这条路线只有创建者可以修改", true); return; }
     if (S.draft.includes(id)) { toast("这个地点已经在路线里了"); return; }
     S.draft.push(id); switchTab("routes"); renderRoutes(); drawDraftRoute(); toast("已加入路线 · " + routeTown().length + " 站");
   }
   async function saveRoute(name) {
     if (!S.draft.length) return;
-    try { await act("save_route", {name:name, placeIds:S.draft}); toast("路线已保存"); renderRoutes(); }
-    catch (e) { toast(e.message, true); }
+    const editing = currentEditingRoute();
+    if (editing && !editing.canEdit) { toast("这条路线只有创建者可以修改", true); return; }
+    const payload = {name:name, placeIds:S.draft, editableByAll:!!S.routeShared};
+    if (S.editingRouteId) payload.id = S.editingRouteId;
+    try {
+      await act("save_route", payload);
+      S.draftName = name;
+      if (!S.editingRouteId) {
+        const mine = S.savedRoutes.filter(r => r.isOwner && r.name === name);
+        if (mine.length) S.editingRouteId = mine[mine.length - 1].id;
+      }
+      renderRoutes(); drawDraftRoute();
+      toast(S.editingRouteId ? "路线已更新" : "路线已保存");
+    } catch (e) { toast(e.message, true); }
+  }
+  function loadRoute(id) {
+    const r = routeById(id); if (!r) return;
+    S.draft = (r.placeIds || []).filter(x => placeById(x));
+    S.draftName = r.name; S.editingRouteId = r.id; S.routeShared = !!r.editableByAll; S.draftCanEdit = !!r.canEdit;
+    renderRoutes(); drawDraftRoute();
+    toast(r.canEdit ? "已载入路线，可以继续编辑" : "已载入路线（只读）");
   }
   async function deleteRoute(id) {
-    try { await act("delete_route", {id:id}); toast("路线已删除"); }
+    const r = routeById(id); if (!r) return;
+    if (!r.isOwner) { toast("只有创建者可以删除路线", true); return; }
+    if (!confirm("删除路线「" + r.name + "」？评论也会一起删除。")) return;
+    try { await act("delete_route", {id:id}); if (S.editingRouteId === id) { S.editingRouteId = null; S.draft=[]; S.draftName=""; } S.routeDetail = null; closeModal("route-modal"); toast("路线已删除"); }
     catch (e) { toast(e.message, true); }
+  }
+  async function onRouteClick(e) {
+    const close = e.target.closest("[data-close]"); if (close) return closeModal(close.dataset.close);
+    if (e.target.closest("#route-load-edit") && S.routeDetail) { const id = S.routeDetail; closeModal("route-modal"); loadRoute(id); return; }
+    if (e.target.closest("#route-delete") && S.routeDetail) { deleteRoute(S.routeDetail); return; }
+    if (e.target.closest("#route-comment-send") && S.routeDetail) {
+      const inp = $("#route-comment-input"); const text = (inp && inp.value || "").trim();
+      if (!text) { toast("先写点什么吧", true); return; }
+      try { await act("comment_route", {routeId:S.routeDetail, text:text}); toast("路线评论已发布"); } catch (err) { toast(err.message, true); }
+    }
   }
   async function onDetailClick(e) {
     const close = e.target.closest("[data-close]"); if (close) return closeModal(close.dataset.close);
