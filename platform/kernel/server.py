@@ -2599,6 +2599,72 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return None
 
+    def _ctrip_hotel_list_bs4(self, query, checkin="", checkout=""):
+        """Get the hotel list itself from a public Ctrip hotel-list page,
+        using BeautifulSoup. Search-engine results are used only to locate
+        the Ctrip city list URL, never as the hotel data source.
+        """
+        q = str(query or "").strip()[:80]
+        if not q:
+            return []
+        city = q[:2]
+        list_url = ""
+        try:
+            for qq in ("携程酒店 %s" % city, "携程酒店 %s" % q):
+                for h in self._web_search_results(qq, 10):
+                    u = str(h.get("url") or "") if isinstance(h, dict) else ""
+                    if "hotels.ctrip.com/hotels/list" in u:
+                        list_url = u
+                        break
+                if list_url:
+                    break
+            if not list_url:
+                return []
+            # Use the public Ctrip list page's city/option parameters, but
+            # replace the date range with the dates requested by the UI.
+            parsed = urlparse(list_url)
+            qs = parse_qs(parsed.query)
+            qs["checkin"] = [str(checkin or datetime.now(TZ).strftime("%Y-%m-%d"))[:10]]
+            qs["checkout"] = [str(checkout or "")[:10] or (datetime.strptime(qs["checkin"][0], "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")]
+            url = parsed._replace(query=urlencode({k: v[0] for k, v in qs.items()})).geturl()
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36", "Accept-Language": "zh-CN"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                raw = r.read(1500000).decode("utf-8", "replace")
+            soup = BeautifulSoup(raw, "lxml")
+            cards = soup.select(".hotel-card")
+            out = []
+            seen = set()
+            for card in cards:
+                hid = card.get("id") or ""
+                name_el = card.select_one(".hotelName")
+                if not hid or not name_el:
+                    continue
+                name = name_el.get_text(" ", strip=True)
+                if not name or hid in seen:
+                    continue
+                seen.add(hid)
+                image = ""
+                for img in card.select("img"):
+                    src = img.get("src") or ""
+                    if "dimg04.c-ctrip.com" in src and "1re6l12000f6dt7qd6354" not in src and "W_1200_0" not in src:
+                        image = src
+                        break
+                addr = card.select_one(".position-desc")
+                out.append({"id": hid, "name": name,
+                            "listImage": image,
+                            "address": addr.get_text(" ", strip=True) if addr else "",
+                            "listUrl": url})
+            # Area/landmark keyword filtering; keep the city list if the
+            # keyword is just the city and no finer match is available.
+            rest = q.replace(city, "", 1).strip()
+            if rest and out:
+                matched = [x for x in out if rest in (x.get("name","") + " " + x.get("address",""))]
+                if matched:
+                    out = matched
+            return out[:12]
+        except Exception:
+            return []
+
     def _ctrip_hotel_search_bs4(self, query, checkin="", checkout=""):
         """Batch-load all public Ctrip hotel detail pages with one browser.
 
@@ -2611,23 +2677,10 @@ class Handler(BaseHTTPRequestHandler):
         q = str(query or "").strip()[:80]
         if not q:
             return {"results": [], "skipped": []}
-        hits = self._web_search_results("携程酒店 %s" % q, 15)
-        seen = set()
-        candidates = []
-        for h in hits:
-            if not isinstance(h, dict):
-                continue
-            url = str(h.get("url") or "")
-            m = re.search(r"hotels\.ctrip\.com/hotels/(\d+)\.html", url)
-            if not m:
-                continue
-            hid = m.group(1)
-            if hid in seen:
-                continue
-            seen.add(hid)
-            candidates.append({"id": hid, "title": h.get("title") or "", "url": url})
-            if len(candidates) >= 10:
-                break
+        list_rows = self._ctrip_hotel_list_bs4(q, checkin, checkout)
+        candidates = [{"id": x["id"], "title": x.get("name") or "", "url": "https://hotels.ctrip.com/hotels/%s.html" % x["id"],
+                       "listImage": x.get("listImage") or "", "listAddress": x.get("address") or ""}
+                      for x in list_rows if x.get("id")]
         if not candidates:
             return {"results": [], "skipped": []}
         ci = str(checkin or "").strip()[:10] or datetime.now(TZ).strftime("%Y-%m-%d")
@@ -2689,11 +2742,11 @@ class Handler(BaseHTTPRequestHandler):
                                     label = "公开套餐参考价" if marker != "房型" else "公开价格"
                                     break
                             geo = self._amap_geocode(name, q if q[:2] in name else "")
-                            loaded = {"id": c["id"], "name": name, "images": images,
+                            loaded = {"id": c["id"], "name": name, "images": images or ([c.get("listImage")] if c.get("listImage") else []),
                                       "price": price, "priceLabel": label, "url": url,
                                       "checkin": ci, "checkout": co,
                                       "lat": (geo or {}).get("lat"), "lon": (geo or {}).get("lng"),
-                                      "address": (geo or {}).get("address") or "",
+                                      "address": (geo or {}).get("address") or c.get("listAddress") or "",
                                       "detailLoaded": True,
                                       "status": "ok" if price else "no_public_price",
                                       "source": "携程公开酒店详情（BS4）"}
