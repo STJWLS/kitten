@@ -40,10 +40,15 @@ import urllib.error
 import urllib.request
 from html import unescape
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
+try:
+    from bs4 import BeautifulSoup
+except Exception:
+    BeautifulSoup = None
 
 from . import compat
 from . import notifications as notification_store
 from . import messages as message_store
+AMAP_API_KEY = os.environ.get("AMAP_API_KEY", "a59f78f6ee853bbd96875cc41b7e3b43")
 from .auth import Auth
 from .engine import DataEngine
 from .mock_gateway import MockGateway
@@ -2267,6 +2272,12 @@ class Handler(BaseHTTPRequestHandler):
                  "required": ["text"]}},
             {"name": "date_map_import_reference", "description": "把参考资料中的城市/地点/路线导入心动坐标地图，用于复原聊天记录里的候选方案",
              "parameters": {"type": "object", "properties": {}}},
+            {"name": "date_map_hotel_suggest", "description": "通过携程公开酒店联想接口查询城市/商圈/酒店候选（无需登录）",
+             "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
+                 "required": ["query"]}},
+            {"name": "date_map_intracity_route", "description": "用高德 API 规划市内步行/打车/地铁等路线；参数为起点地名和终点地名",
+             "parameters": {"type": "object", "properties": {"from": {"type": "string"}, "to": {"type": "string"},
+                 "mode": {"type": "string"}}, "required": ["from", "to"]}},
             {"name": "date_map_transport_search", "description": "在线检索两个地点之间的高铁/飞机/大巴等交通班次和时刻，返回网页标题、链接、摘要",
              "parameters": {"type": "object", "properties": {
                  "from": {"type": "string"}, "to": {"type": "string"},
@@ -2472,9 +2483,17 @@ class Handler(BaseHTTPRequestHandler):
                     })
                     with urllib.request.urlopen(req, timeout=15) as r:
                         raw = r.read(1500000).decode("utf-8", "replace")
+                    # BeautifulSoup extraction layer: parse the public HTML,
+                    # then read Ctrip's embedded script payload.
+                    text = raw
+                    if BeautifulSoup is not None:
+                        soup = BeautifulSoup(raw, "lxml")
+                        text = "\n".join(x.get_text(" ", strip=False) for x in soup.find_all("script"))
+                        if not text.strip():
+                            text = raw
                     rows = []
                     seen = set()
-                    for m in re.finditer(r'TrainNumber:"([GDCKZ]\d{1,4})".{0,450}?DepartTime:"(\d{2}:\d{2})".{0,250}?ArriveTime:"(\d{2}:\d{2})"', raw, re.S):
+                    for m in re.finditer(r'TrainNumber:"([GDCKZ]\d{1,4})".{0,450}?DepartTime:"(\d{2}:\d{2})".{0,250}?ArriveTime:"(\d{2}:\d{2})"', text, re.S):
                         train, dep, arr = m.group(1), m.group(2), m.group(3)
                         if train in seen:
                             continue
@@ -2491,6 +2510,118 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
         return []
+
+    def _amap_geocode(self, address, city=""):
+        if not AMAP_API_KEY or not address:
+            return None
+        try:
+            params = {"address": str(address)[:120], "key": AMAP_API_KEY}
+            if city:
+                params["city"] = str(city)[:40]
+            url = "https://restapi.amap.com/v3/geocode/geo?" + urlencode(params)
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                data = json.loads(r.read().decode("utf-8", "replace"))
+            if str(data.get("status")) != "1":
+                return None
+            rows = data.get("geocodes") or []
+            if not rows:
+                return None
+            loc = str(rows[0].get("location") or "")
+            if "," not in loc:
+                return None
+            lng, lat = loc.split(",", 1)
+            return {"lat": float(lat), "lng": float(lng), "address": rows[0].get("formatted_address") or ""}
+        except Exception:
+            return None
+
+    def _amap_route(self, origin, destination, mode="taxi"):
+        """Intra-city route via Amap Web Service API.
+
+        origin/destination are "lng,lat" strings. The key is the one already
+        used by the dissertation tooling; override with AMAP_API_KEY.
+        """
+        mode = str(mode or "taxi").lower()
+        if not AMAP_API_KEY:
+            return None
+        kind = "walking" if mode == "walk" else "driving"
+        if mode in ("subway", "transit"):
+            kind = "transit/integrated"
+        try:
+            params = {"origin": origin, "destination": destination, "key": AMAP_API_KEY}
+            if kind == "transit/integrated":
+                params["city"] = "全国"
+            url = "https://restapi.amap.com/v3/direction/%s?%s" % (kind, urlencode(params))
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = json.loads(r.read().decode("utf-8", "replace"))
+            if str(data.get("status")) != "1":
+                return None
+            if kind == "transit/integrated":
+                transits = (data.get("route") or {}).get("transits") or []
+                if not transits:
+                    return None
+                best = transits[0]
+                dist = int(best.get("distance") or 0)
+                dur = int(best.get("duration") or 0)
+                return {"distanceM": dist, "durationS": dur,
+                        "title": "高德公共交通 · %s km · %s 分钟" % (round(dist/1000, 1), max(1, round(dur/60))),
+                        "detail": "高德地图公共交通规划，实际班次以现场为准。"}
+            paths = (data.get("route") or {}).get("paths") or []
+            if not paths:
+                return None
+            p = paths[0]
+            dist = int(p.get("distance") or 0); dur = int(p.get("duration") or 0)
+            return {"distanceM": dist, "durationS": dur,
+                    "title": "高德%s · %s km · %s 分钟" % ("步行" if kind == "walking" else "驾车", round(dist/1000, 1), max(1, round(dur/60))),
+                    "detail": "高德地图路线规划，实际路况以现场为准。"}
+        except Exception:
+            return None
+
+    def _ctrip_hotel_suggest(self, query, limit=10):
+        """Public Ctrip hotel/city/area suggest endpoint; no login required."""
+        q = str(query or "").strip()[:80]
+        if not q:
+            return []
+        try:
+            limit = max(1, min(30, int(limit or 10)))
+        except Exception:
+            limit = 10
+        payload = {"keyword": q, "searchType": "H", "platform": "online", "pageID": "102001",
+                   "head": {"Locale": "zh-CN", "LocaleController": "zh_cn", "Currency": "CNY",
+                            "PageId": "102001", "clientID": "kp-date-map", "group": "ctrip",
+                            "Frontend": {"sessionID": 1, "pvid": 1},
+                            "HotelExtension": {"group": "CTRIP", "WebpSupport": False}}}
+        try:
+            req = urllib.request.Request("https://m.ctrip.com/restapi/soa2/21881/json/gaHotelSearchEngine",
+                                         data=json.dumps(payload).encode("utf-8"), method="POST",
+                                         headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = json.loads(r.read().decode("utf-8", "replace"))
+            rows = ((data.get("Response") or {}).get("searchResults") or [])[:limit]
+            out = []
+            for x in rows:
+                if not isinstance(x, dict): continue
+                lat = x.get("gdLat") or x.get("gLat") or x.get("lat") or 0
+                lon = x.get("gdLon") or x.get("gLon") or x.get("lon") or 0
+                row = {"id": str(x.get("id") or ""), "type": x.get("type") or "",
+                       "name": x.get("word") or x.get("displayName") or "",
+                       "cityId": x.get("cityId"), "cityName": x.get("cityName") or "",
+                       "displayName": x.get("displayName") or "", "lat": lat, "lon": lon,
+                       "score": x.get("commentScore") or 0}
+                # Public suggest rows often omit hotel coordinates; use Amap
+                # geocoding for the hotel name, keeping the Ctrip suggestion
+                # source explicit in the UI.
+                if (not row["lat"] or not row["lon"]) and row["type"] == "Hotel" and AMAP_API_KEY and len(out) < 8:
+                    geo = self._amap_geocode(row["name"], row["cityName"])
+                    if geo:
+                        row["lat"], row["lon"] = geo["lat"], geo["lng"]
+                        row["displayName"] = geo["address"] or row["displayName"]
+                        row["geocoded"] = "高德"
+                out.append(row)
+            return out
+        except Exception as e:
+            return [{"error": str(e)[:200]}]
 
     def _ai_tool_execute(self, user, module, name, args, dry_run=False):
         args = args if isinstance(args, dict) else {}
@@ -3236,6 +3367,28 @@ class Handler(BaseHTTPRequestHandler):
                 return {"commented": r.get("name"), "comments": len(r.get("comments") or []) + 1,
                         "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
 
+            if name == "date_map_hotel_suggest":
+                q = str(args.get("query") or "").strip()[:80]
+                if not q:
+                    raise ProjectError("bad_request", "酒店查询关键词为空", 400)
+                return {"query": q, "results": self._ctrip_hotel_suggest(q, args.get("limit") or 10),
+                        "source": "携程公开酒店联想"}
+
+            if name == "date_map_intracity_route":
+                frm = str(args.get("from") or "").strip()
+                to = str(args.get("to") or "").strip()
+                p1 = _dm_place({"name": frm}); p2 = _dm_place({"name": to})
+                try:
+                    origin = "%s,%s" % (float(p1.get("lng")), float(p1.get("lat")))
+                    dest = "%s,%s" % (float(p2.get("lng")), float(p2.get("lat")))
+                except Exception:
+                    raise ProjectError("bad_request", "地点缺少坐标", 400)
+                mode = str(args.get("mode") or "taxi").lower()
+                route = self._amap_route(origin, dest, mode)
+                if not route:
+                    raise ProjectError("upstream", "高德路线查询失败", 502)
+                return {"from": frm, "to": to, "mode": mode, "route": route, "source": "高德地图"}
+
             if name == "date_map_transport_search":
                 frm = str(args.get("from") or "").strip()[:120]
                 to = str(args.get("to") or "").strip()[:120]
@@ -3245,6 +3398,18 @@ class Handler(BaseHTTPRequestHandler):
                 labels = {"train": "高铁 火车 班次 时刻", "flight": "飞机 航班 时刻", "coach": "大巴 班车",
                           "drive": "自驾 路线 时间", "taxi": "打车 费用", "subway": "地铁 路线", "walk": "步行 路线"}
                 date = str(args.get("date") or "").strip()[:20]
+                if mode in ("taxi", "walk", "drive", "subway"):
+                    try:
+                        p1 = _dm_place({"name": frm}); p2 = _dm_place({"name": to})
+                        origin = "%s,%s" % (float(p1.get("lng")), float(p1.get("lat")))
+                        dest = "%s,%s" % (float(p2.get("lng")), float(p2.get("lat")))
+                        route = self._amap_route(origin, dest, mode)
+                        if route:
+                            return {"from": frm, "to": to, "mode": mode, "date": date,
+                                    "route": route, "source": "高德地图",
+                                    "results": [{"title": route["title"], "snippet": route["detail"], "url": ""}]}
+                    except Exception:
+                        pass
                 query = "%s 到 %s %s %s" % (frm, to, date, labels.get(mode, "交通 班次"))
                 if mode == "train":
                     train_rows = self._ctrip_public_train_search(frm, to, date)

@@ -259,6 +259,7 @@
         <span class="spacer"></span>
         <span class="dm-mini">点击地图选点</span>
         <input class="input dm-search" id="place-search" placeholder="搜索地点…" autocomplete="off">
+        <button class="btn ghost sm" id="hotel-btn">🏨 酒店</button>
         <button class="btn primary sm dm-add-btn" id="add-place-btn">＋ 添加地点</button>
       </div>
       <div class="dm-map-wrap">
@@ -326,6 +327,20 @@
     <div class="dm-modal-body" id="transport-body"></div>
   </div>
 </div>
+
+<!-- 携程酒店联想 -->
+<div class="modal hidden" id="hotel-modal">
+  <div class="modal-box dm-modal-box">
+    <div class="modal-head dm-modal-head">
+      <div><h2>🏨 携程酒店</h2><div class="sub">公开酒店联想接口 · 可把候选酒店直接加入地图</div></div>
+      <button class="dm-modal-close" data-close="hotel-modal">×</button>
+    </div>
+    <div class="dm-modal-body">
+      <div class="dm-comment-form"><input class="input" id="hotel-query" maxlength="80" placeholder="输入城市、商圈或酒店名"><button class="btn primary" id="hotel-search">查询</button></div>
+      <div id="hotel-results" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
 <!-- 单条提示 -->
 <div class="dm-toast" id="toast"></div>
 
@@ -340,7 +355,7 @@
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}, ai:{emoji:"🤖",name:"AI 助手"}};
   const TRANSPORT_MODES = [["train","🚄 高铁"],["flight","✈️ 飞机"],["coach","🚌 大巴"],["drive","🚗 自驾"],["taxi","🚕 打车"],["subway","🚇 地铁"],["walk","🚶 步行"],["unknown","— 未设置"]];
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[] };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[] };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -616,6 +631,12 @@
   // ---------- events ----------
   function bind() {
     $("#add-place-btn").addEventListener("click", () => setAddMode(!S.addMode));
+    $("#hotel-btn").addEventListener("click", openHotelModal);
+    $("#hotel-modal").addEventListener("click", e => {
+      if (e.target.closest("[data-close]")) { closeModal("hotel-modal"); return; }
+      if (e.target.closest("#hotel-search")) { searchHotels(); return; }
+      pickHotel(e);
+    });
     $("#map-top").addEventListener("click", e => {
       const b = e.target.closest(".dm-filter"); if (!b) return;
       S.filter = b.dataset.cat; document.querySelectorAll(".dm-filter").forEach(x => x.classList.toggle("active", x === b)); renderAll();
@@ -683,6 +704,42 @@
     if (S.draft.includes(id)) { toast("这个地点已经在路线里了"); return; }
     S.draft.push(id); switchTab("routes"); renderRoutes(); drawDraftRoute(); toast("已加入路线 · " + routeTown().length + " 站");
   }
+  function openHotelModal() {
+    $("#hotel-modal").classList.remove("hidden");
+    $("#hotel-results").innerHTML = '<div class="empty dm-empty">输入关键词后查询携程公开酒店联想。</div>';
+    setTimeout(() => $("#hotel-query").focus(), 80);
+  }
+  async function searchHotels() {
+    const q = ($("#hotel-query").value || "").trim();
+    if (!q) { toast("先输入城市/商圈/酒店名", true); return; }
+    $("#hotel-results").innerHTML = '<div class="empty dm-empty">查询中…</div>';
+    try {
+      const j = await api("/api/date-map/hotel-suggest?" + new URLSearchParams({q:q}).toString());
+      S.hotelResults = (j.results || []).filter(x => x && !x.error);
+      renderHotelResults();
+    } catch (e) {
+      $("#hotel-results").innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>';
+    }
+  }
+  function renderHotelResults() {
+    const rows = S.hotelResults.filter(x => x.type === "Hotel" && Number(x.lat) && Number(x.lon));
+    if (!rows.length) {
+      $("#hotel-results").innerHTML = '<div class="empty dm-empty">没有带坐标的酒店候选；可以改用城市/商圈关键词。</div>'; return;
+    }
+    $("#hotel-results").innerHTML = '<div class="list">' + rows.map((h, i) =>
+      '<div class="row dm-transport-result" data-hotel-pick="' + i + '"><div class="grow"><div class="t">' + esc(h.name || "酒店") + '</div><div class="s">' + esc(h.displayName || h.cityName || "") + ' · 携程评分 ' + Number(h.score || 0).toFixed(1) + '</div><div class="u">' + esc(h.cityName || "") + '</div></div></div>'
+    ).join("") + '</div>';
+  }
+  async function pickHotel(e) {
+    const el = e.target.closest("[data-hotel-pick]"); if (!el) return;
+    const hotel = S.hotelResults.filter(x => x.type === "Hotel" && Number(x.lat) && Number(x.lon))[Number(el.dataset.hotelPick)];
+    if (!hotel) return;
+    try {
+      await act("add_place", {name: hotel.name || "酒店", category: "其他", lat: Number(hotel.lat), lng: Number(hotel.lon),
+        address: hotel.displayName || hotel.cityName || "", note: "来自携程公开酒店联想；价格/房态请以携程实时页面为准。"});
+      closeModal("hotel-modal"); toast("酒店已加入地图");
+    } catch (err) { toast(err.message, true); }
+  }
   async function openTransportSearch(i) {
     const leg = S.draftLegs[i]; if (!leg) return;
     const from = placeById(leg.from), to = placeById(leg.to);
@@ -695,6 +752,7 @@
       const params = new URLSearchParams({from:from.name, to:to.name, mode:leg.mode || "train", date:S.transportDate || ""});
       const j = await api("/api/date-map/transport-search?" + params.toString());
       S.transportResults = j.results || [];
+      S.transportSource = j.source || "";
       renderTransportResults();
     } catch (e) {
       $("#transport-body").innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>';
@@ -704,7 +762,11 @@
     const leg = S.draftLegs[S.transportLeg];
     const rows = (S.transportResults || []).filter(x => x && !x.error);
     const err = (S.transportResults || []).find(x => x && x.error);
-    let html = '<div class="note">查询结果来自公开网页，班次与票价请以官方渠道为准；点击一条结果可把它记为当前路段的交通信息。</div>';
+    const src = String(S.transportSource || "");
+    const note = src.includes("高德") ? "高德地图市内路线规划；实际路况以现场为准。" :
+      (src.includes("携程") ? "携程公开时刻表；实际购票请以携程/12306实时页面为准。" :
+       "查询结果来自公开网页；实际信息请以官方渠道为准。");
+    let html = '<div class="note">' + esc(note) + ' 点击一条结果可把它记为当前路段的交通信息。</div>';
     if (err) html += '<div class="empty dm-empty">' + esc(err.error) + '</div>';
     else if (!rows.length) html += '<div class="empty dm-empty">没有检索到结果，换个日期或关键词试试。</div>';
     else html += '<div class="list">' + rows.map((r, i) =>
