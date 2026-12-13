@@ -73,7 +73,9 @@
   .dm-side { display: flex; flex-direction: column; max-height: calc(clamp(430px,61vh,650px) + 55px); }
   .dm-side-tabs { display: flex; gap: 4px; padding: 9px 10px 0; border-bottom: 1px solid #f0e1d9; }
   .dm-side-tab { flex: 1; border: 0; background: transparent; color: #a0878a; font: inherit; font-size: 12px; padding: 9px 4px 10px; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 650; }
-  .dm-side-tab.active { color: var(--dm-rose-deep); border-bottom-color: var(--dm-rose); }
+  .dm-side-tabs .tab { flex:1; border:0; border-radius:0; background:transparent; color:#a0878a; padding:9px 4px 10px; box-shadow:none; }
+  .dm-side-tabs .tab:hover { color:#6f4c55; }
+  .dm-side-tabs .tab.active { color: var(--dm-rose-deep); border-bottom:2px solid var(--dm-rose); background:transparent; box-shadow:none; }
   .dm-side-body { min-height: 0; overflow-y: auto; padding: 11px; flex: 1; scrollbar-width: thin; }
   .dm-side-body::-webkit-scrollbar { width: 5px; } .dm-side-body::-webkit-scrollbar-thumb { background: #e7d4ce; border-radius: 8px; }
   .dm-place-card { position: relative; display: flex; align-items: flex-start; gap: 10px; border: 1px solid #f0e2db; border-radius: 13px; background: #fffdfa; padding: 10px 10px 9px 11px; margin-bottom: 8px; cursor: pointer; transition: .16s ease; }
@@ -185,7 +187,7 @@
   .dm-route-card-top b { font-size:12.5px; color:#5d4147; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dm-route-badge { flex:none; font-size:9px; border-radius:999px; padding:1px 6px; background:#f8e8e5; color:#b06b7c; }
   .dm-route-badge.private { background:#f2ece4; color:#a1907b; }
-  .dm-saved-route { position:relative; }
+  .dm-saved-route { position:relative; display:block; }
   .dm-saved-route .meta { font-size:10px; color:#a78f93; display:block; margin-top:3px; }
   .dm-saved-route .dm-comment-line { display:flex; align-items:center; gap:8px; margin-top:6px; }
   .dm-comment-btn { border:1px solid #efdcd7; background:#fff; color:#b17b87; border-radius:999px; padding:2px 8px; font:inherit; font-size:10px; cursor:pointer; }

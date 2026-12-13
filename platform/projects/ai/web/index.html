@@ -161,6 +161,7 @@
   .ai-work-head .ai-work-chev { margin-left:auto; color:var(--muted); opacity:.75; }
   .ai-work-body { padding:0 9px 8px; max-height:260px; overflow:auto; }
   .ai-work-body.hidden { display:none; }
+  .ai-work-duration { border-top:1px dashed rgba(120,120,120,.18); padding:5px 0 4px; font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums; }
   .ai-work-item { border-top:1px dashed rgba(120,120,120,.18); padding:3px 0; }
   .ai-work-item-head { width:100%; border:0; background:transparent; color:var(--muted); font:inherit; font-size:10.5px; display:flex; align-items:center; gap:6px; padding:3px 0; cursor:pointer; text-align:left; }
   .ai-work-item-head b { color:var(--muted); font-weight:500; }
@@ -604,10 +605,25 @@ function workFromEvents(events){
   }
   return items;
 }
+function fmtWorkSeconds(secs){
+  let s = Math.max(0, Math.floor(Number(secs) || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(ss).padStart(2, "0");
+}
+function fmtClock(iso){
+  try { const d = new Date(iso); if (isNaN(d.getTime())) return String(iso || ""); return d.toLocaleTimeString("zh-CN", {hour12:false}); } catch(e) { return String(iso || ""); }
+}
 function renderWorkBlock(events, stopped){
   const block = document.createElement("div"); block.className = "ai-work";
-  block.innerHTML = '<button class="ai-work-head" type="button"><span class="ai-work-title">' + (stopped ? "已停止" : "工作完成") + '</span><span class="ai-work-chev">▸</span></button><div class="ai-work-body hidden"></div>';
+  const duration = (events || []).find(e => e && e.type === "work_duration");
+  const durText = duration ? fmtWorkSeconds(duration.seconds) : "";
+  block.innerHTML = '<button class="ai-work-head" type="button"><span class="ai-work-title">' + (stopped ? "已停止" : "工作完成") + '</span>' + (durText ? '<span class="ai-work-time">' + esc(durText) + '</span>' : '') + '<span class="ai-work-chev">▸</span></button><div class="ai-work-body hidden"></div>';
   const body = block.querySelector(".ai-work-body");
+  if (duration) {
+    const sum = document.createElement("div"); sum.className = "ai-work-duration";
+    sum.textContent = "耗时 " + fmtWorkSeconds(duration.seconds) + (duration.startedAt ? " · 开始 " + fmtClock(duration.startedAt) : "") + (duration.finishedAt ? " · 结束 " + fmtClock(duration.finishedAt) : "");
+    body.appendChild(sum);
+  }
   block.querySelector(".ai-work-head").onclick = () => {
     const hid = body.classList.toggle("hidden");
     block.querySelector(".ai-work-chev").textContent = hid ? "▸" : "▾";
@@ -981,6 +997,13 @@ async function streamDsh(body, wait, answerText = "", signal = null, controller 
     timeEl.textContent = String(Math.floor(secs / 60)).padStart(2, "0") + ":" + String(secs % 60).padStart(2, "0");
     workBody.classList.add("hidden");
     work.querySelector(".ai-work-chev").textContent = "▸";
+    const startedAt = new Date(started).toISOString(), finishedAt = new Date().toISOString();
+    if (!workBody.querySelector(".ai-work-duration")) {
+      const sum = document.createElement("div"); sum.className = "ai-work-duration";
+      sum.textContent = "耗时 " + fmtWorkSeconds(secs) + " · 开始 " + fmtClock(startedAt) + " · 结束 " + fmtClock(finishedAt);
+      workBody.prepend(sum);
+    }
+    try { rawEvents.push({type:"work_duration", seconds:secs, startedAt:startedAt, finishedAt:finishedAt}); } catch(e) {}
     try { wait._kpEvents = rawEvents; } catch(e) {}
   };
   const appendThought = (text) => {

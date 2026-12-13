@@ -1771,6 +1771,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 lines.append("如果需要工具清单，请先询问平台桥。")
             lines.append("你可以在当前应用内联网检索公开网页；请从工具清单中寻找联网搜索类工具，并且只在当前模块内使用。")
+            lines.append("用户会用自然语言描述需求（例如「请你帮我查一下……」「帮我对比……」），不要要求用户指定工具名；你自行从清单选择工具并执行。")
             lines.append("不要声称使用了清单外的工具；不要直接修改 data 文件。")
             return "\n".join(lines)
         lines = ["你可以调用平台模块桥来完成当前模块的事务（这是唯一允许的模块写操作方式，不要直接修改 data 文件）：",
