@@ -69,6 +69,43 @@
     transition: opacity .2s;
   }
   .dm-map-hint.hidden { opacity: 0; }
+  .dm-map-route-overlay {
+    position: absolute; left: 14px; top: 14px; z-index: 700; width: min(285px, calc(100% - 28px));
+    padding: 13px 14px 12px; border: 1px solid rgba(235,221,212,.9); border-radius: 16px;
+    background: linear-gradient(145deg, rgba(255,252,248,.97), rgba(253,244,238,.9));
+    box-shadow: 0 14px 34px rgba(89,49,61,.16); backdrop-filter: blur(14px);
+  }
+  .dm-map-route-overlay.hidden { display: none; }
+  .dm-map-route-overlay .eyebrow { font: 700 8.5px/1 var(--sans); letter-spacing: .18em; color: #b69a9d; }
+  .dm-map-route-overlay .rname { font-family: var(--serif); font-size: 19px; line-height: 1.25; color: #5b3a43; margin: 5px 0 4px; }
+  .dm-map-route-overlay .rstats { font-size: 10.5px; color: #9b7f83; line-height: 1.5; }
+  .dm-map-route-overlay .ractions { display: flex; gap: 6px; margin-top: 10px; }
+  .dm-map-legend {
+    position: absolute; left: 14px; bottom: 14px; z-index: 650; display: flex; flex-wrap: wrap; gap: 5px 8px;
+    max-width: 300px; padding: 7px 9px; border: 1px solid rgba(235,221,212,.9); border-radius: 11px;
+    background: rgba(255,252,248,.9); box-shadow: 0 6px 18px rgba(89,49,61,.09); backdrop-filter: blur(10px);
+  }
+  .dm-map-legend:empty { display: none; }
+  .dm-map-legend .lg { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; color: #8e7478; }
+  .dm-map-legend .lg i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dm-route-stop { background: transparent; border: 0; }
+  .dm-route-line { filter: drop-shadow(0 2px 4px rgba(89,49,61,.18)); }
+  @keyframes dmRouteDash { to { stroke-dashoffset: -36; } }
+  .dm-route-line.animated { animation: dmRouteDash 2.4s linear infinite; }
+  .dm-route-stop span { display:flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#bf5f78; color:#fff; border:2px solid #fff; box-shadow:0 2px 7px rgba(95,40,55,.35); font:700 9px/1 var(--mono); }
+  .dm-journey { border: 1px solid #f0e1d9; border-radius: 15px; background: linear-gradient(160deg,#fffdfa,#fdf5ef); padding: 12px; margin-bottom: 10px; }
+  .dm-journey-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom: 8px; }
+  .dm-journey-head b { font-family: var(--serif); color:#5b3a43; font-size:15px; line-height:1.25; }
+  .dm-journey-sub { font-size:9.5px; color:#a2878c; margin-top:3px; }
+  .dm-journey-stop { display:grid; grid-template-columns: 22px 1fr; gap: 7px; position:relative; min-height: 34px; }
+  .dm-journey-stop:not(:last-child)::before { content:""; position:absolute; left:10px; top:22px; bottom:-2px; width:1px; background:#ead6cf; }
+  .dm-journey-dot { width: 13px; height: 13px; border-radius: 50%; margin: 4px 0 0 4px; background:#bf5f78; border:2px solid #fff; box-shadow:0 0 0 1px #d7b8b3; z-index:1; }
+  .dm-journey-stop .sname { font-size:11.5px; font-weight:600; color:#65464f; margin-top:2px; cursor:pointer; }
+  .dm-journey-stop .sname:hover { color:var(--dm-rose); }
+  .dm-journey-stop .smeta { font-size:9px; color:#b09699; margin-top:1px; }
+  .dm-journey-leg { display:flex; align-items:center; gap:6px; margin: 1px 0 1px 28px; font-size:9px; color:#a88d90; }
+  .dm-journey-leg .pill { border:1px solid #e8d7ce; background:#fffaf4; border-radius:999px; padding:2px 6px; color:#8e6a63; }
+  .dm-journey-leg .dash { height:1px; flex:1; background:repeating-linear-gradient(90deg,#e3cdc5 0 3px,transparent 3px 7px); }
   .dm-add-mode { cursor: crosshair !important; }
   .dm-side { display: flex; flex-direction: column; max-height: calc(clamp(430px,61vh,650px) + 55px); }
   .dm-side-tabs { display: flex; gap: 4px; padding: 9px 10px 0; border-bottom: 1px solid #f0e1d9; }
@@ -285,6 +322,8 @@
       </div>
       <div class="dm-map-wrap">
         <div id="map"></div>
+        <div class="dm-map-route-overlay hidden" id="map-route-overlay"></div>
+        <div class="dm-map-legend" id="map-legend"></div>
         <div class="dm-map-hint hidden" id="map-hint"></div>
       </div>
     </section>
@@ -394,7 +433,7 @@
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}, ai:{emoji:"🤖",name:"AI 助手"}};
   const TRANSPORT_MODES = [["train","🚄 高铁"],["flight","✈️ 飞机"],["coach","🚌 大巴"],["drive","🚗 自驾"],["taxi","🚕 打车"],["subway","🚇 地铁"],["walk","🚶 步行"],["unknown","— 未设置"]];
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[], travelTab:"train", travelResults:[], travelBusy:false };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[], travelTab:"train", travelResults:[], travelBusy:false, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -437,6 +476,8 @@
     if (S.detail && !placeById(S.detail)) S.detail = null;
     if (S.selected && !placeById(S.selected)) S.selected = null;
     if (S.routeDetail && !S.savedRoutes.find(r => r.id === S.routeDetail)) S.routeDetail = null;
+    if (S.mapRouteId && !S.savedRoutes.find(r => r.id === S.mapRouteId)) S.mapRouteId = null;
+    if (!S.mapRouteId && S.savedRoutes.length) S.mapRouteId = S.savedRoutes[0].id;
     renderAll();
   }
   async function act(action, payload) {
@@ -497,14 +538,65 @@
       m.on("click", () => { S.selected = p.id; S.detail = p.id; renderAll(); openDetail(); });
     });
     drawDraftRoute();
+    drawMapRoute();
   }
   function drawDraftRoute() {
+    // Kept as a compatibility hook; drawMapRoute owns both draft and saved routes.
+    drawMapRoute();
+  }
+  function placeRef(ref) {
+    const r = String(ref || "");
+    return (S.data.places || []).find(p => p.id === r || p.name === r) || null;
+  }
+  function modeColor(mode) {
+    return {train:"#5b7d99", flight:"#8b6fa8", coach:"#b47a48", drive:"#b25e45", taxi:"#d9a441", subway:"#6e7fa5", walk:"#668f70", unknown:"#b08e94"}[mode] || "#b08e94";
+  }
+  function drawMapRoute() {
     if (!S.map) return;
-    if (S.routeLine) { S.routeLine.remove(); S.routeLine = null; }
-    const pts = routeTown().map(p => [p.lat, p.lng]);
-    if (pts.length < 2) return;
-    S.routeLine = L.polyline(pts, {color:"#bf5f78", weight:3, opacity:.75, dashArray:"7 7", lineJoin:"round"}).addTo(S.map);
-    pts.forEach((pt, i) => L.circleMarker(pt, {radius:3, color:"#fff", weight:1, fillColor:"#bf5f78", fillOpacity:1}).addTo(S.map));
+    if (S.mapRouteLayer) { S.mapRouteLayer.remove(); S.mapRouteLayer = null; }
+    if (S.mapRouteMarkers) { S.mapRouteMarkers.remove(); S.mapRouteMarkers = null; }
+    const draft = routeTown();
+    const saved = routeById(S.mapRouteId);
+    const ids = draft.length ? draft.map(p => p.id) : ((saved && saved.placeIds) || []);
+    const legs = draft.length ? S.draftLegs : ((saved && saved.legs) || []);
+    const stopPlaces = ids.map(placeRef).filter(Boolean);
+    const overlay = $("#map-route-overlay");
+    if (stopPlaces.length < 2) {
+      overlay.classList.add("hidden");
+      $("#map-legend").innerHTML = "";
+      return;
+    }
+    const routeName = draft.length ? (S.draftName || "正在编辑的路线") : (saved ? saved.name : "路线");
+    S.mapRouteLayer = L.layerGroup().addTo(S.map);
+    S.mapRouteMarkers = L.layerGroup().addTo(S.map);
+    let total = 0;
+    for (let i = 0; i < stopPlaces.length - 1; i++) {
+      const a = stopPlaces[i], b = stopPlaces[i + 1];
+      const leg = (legs || []).find(l => (l.from === a.id || l.from === a.name) && (l.to === b.id || l.to === b.name)) || {};
+      const mode = modeKey(leg.mode);
+      const pts = [[a.lat, a.lng], [b.lat, b.lng]];
+      total += dist(a, b);
+      L.polyline(pts, {color:"#fffdfa", weight:10, opacity:.86, lineCap:"round", lineJoin:"round"}).addTo(S.mapRouteLayer);
+      L.polyline(pts, {color:modeColor(mode), weight:5, opacity:.95, dashArray: mode === "flight" ? "9 8" : (mode === "walk" ? "3 7" : null), lineCap:"round", lineJoin:"round", className:"dm-route-line"}).addTo(S.mapRouteLayer);
+    }
+    stopPlaces.forEach((p, i) => {
+      const icon = L.divIcon({className:"dm-route-stop", html:"<span>" + (i+1) + "</span>", iconSize:[20,20], iconAnchor:[10,10]});
+      const marker = L.marker([p.lat, p.lng], {icon:icon}).addTo(S.mapRouteMarkers);
+      marker.bindTooltip((i+1) + " · " + p.name, {direction:"top", offset:[0,-8]});
+      marker.on("click", () => { S.selected = p.id; S.detail = p.id; if (S.map) S.map.flyTo([p.lat, p.lng], 14, {duration:.55}); renderAll(); openDetail(); });
+    });
+    const modes = (legs || []).map(l => transportLabel(l.mode)).filter((x, i, a) => x && a.indexOf(x) === i);
+    overlay.innerHTML = '<div class="eyebrow">ROUTE MAP</div><div class="rname">' + esc(routeName) + '</div>' +
+      '<div class="rstats">' + stopPlaces.length + ' 站 · 约 ' + (total*1.18).toFixed(1) + ' km · ' + (modes.length ? esc(modes.join(" / ")) : "交通待设置") + '</div>' +
+      '<div class="ractions"><button class="btn primary sm" id="map-route-edit">载入编辑</button>' +
+      (saved ? '<button class="btn ghost sm" id="map-route-detail">路线详情</button>' : '') + '</div>';
+    overlay.classList.remove("hidden");
+    const legend = ["train","flight","taxi","subway","walk"].map(m => '<span class="lg"><i style="background:' + modeColor(m) + '"></i>' + transportLabel(m) + '</span>').join("");
+    $("#map-legend").innerHTML = legend;
+    if (S.routeFocus) {
+      S.map.fitBounds(L.latLngBounds(stopPlaces.map(p => [p.lat, p.lng])), {padding:[70,70], maxZoom:13});
+      S.routeFocus = false;
+    }
   }
 
   // ---------- render ----------
@@ -571,7 +663,16 @@
     const stops = routeTown();
     S.draftLegs = normalizedLegs(stops, S.draftLegs);
     let total = 0; for (let i=1;i<stops.length;i++) total += dist(stops[i-1], stops[i]);
-    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 点评参考 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div>' + (canEdit ? '<div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div>' : '') + '</div>').join("") : '<div class="empty dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
+    let draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 点评参考 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div>' + (canEdit ? '<div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div>' : '') + '</div>').join("") : '<div class="empty dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
+    const viewing = !stops.length ? (routeById(S.mapRouteId) || S.savedRoutes[0]) : null;
+    if (viewing && !stops.length) {
+      const vs = (viewing.placeIds || []).map(placeById).filter(Boolean);
+      const vlegs = normalizedLegs(vs, viewing.legs || []);
+      let vtotal = 0; for (let i=1;i<vs.length;i++) vtotal += dist(vs[i-1], vs[i]);
+      draftHtml = '<div class="dm-journey"><div class="dm-journey-head"><div><b>' + esc(viewing.name) + '</b><div class="dm-journey-sub">' + vs.length + ' 站 · 约 ' + (vtotal*1.18).toFixed(1) + ' km · 点站点可在图上定位</div></div><button class="btn primary sm" data-load-route="' + esc(viewing.id) + '">编辑</button></div>' +
+        vs.map((p, i) => '<div class="dm-journey-stop"><div class="dm-journey-dot"></div><div><div class="sname" data-journey-place="' + esc(p.id) + '">' + (i+1) + '. ' + esc(p.name) + '</div><div class="smeta">' + esc(p.category || "地点") + ' · ' + Number((p.dianping||{}).rating||0).toFixed(1) + ' 分参考</div></div></div>' +
+          (i < vs.length - 1 ? '<div class="dm-journey-leg"><span class="dash"></span><span class="pill">' + esc(transportLabel(vlegs[i] ? vlegs[i].mode : "unknown")) + '</span><span class="dash"></span></div>' : '')).join("") + '</div>';
+    }
     const legsHtml = stops.length > 1 ? '<div class="dm-route-legs">' + S.draftLegs.map((leg, i) => {
       const from = placeById(leg.from), to = placeById(leg.to);
       return '<div class="dm-leg"><div class="dm-leg-top"><span class="idx">' + (i+1) + '→' + (i+2) + '</span>' +
@@ -598,7 +699,8 @@
       const stopsText = (r.placeIds||[]).map(id => { const p=placeById(id); return p?p.name:"?"; }).join(" → ");
       return '<div class="row dm-saved-route" data-load-route="' + esc(r.id) + '"><div class="dm-route-card-top"><b>' + esc(r.name) + '</b>' + badge + del + '</div><span class="meta">由 ' + owner + ' · ' + (r.placeIds||[]).length + ' 站 · ' + fmtTime(r.updatedAt) + '</span><span class="meta">' + esc(stopsText) + '</span><div class="dm-comment-line"><button class="dm-comment-btn" data-route-comment="' + esc(r.id) + '">💬 ' + (r.commentCount||0) + ' 条评论</button><span class="dm-comment-count">点击卡片载入' + (r.canEdit ? ' / 可编辑' : ' / 只读') + '</span></div></div>';
     }).join("") : '<div class="empty dm-empty" style="padding:18px 8px">还没有人保存路线，做第一个吧</div>') + '</div>';
-    el.innerHTML = '<div class="dm-side-head"><span class="k">路线 · ' + stops.length + ' 站' + (editing ? ' · 编辑中' : '') + '</span><button class="link" id="clear-route">清空</button></div>' + draftHtml + legsHtml + saveHtml +
+    const shownCount = stops.length || (viewing ? (viewing.placeIds || []).length : 0);
+    el.innerHTML = '<div class="dm-side-head"><span class="k">路线 · ' + shownCount + ' 站' + (editing ? ' · 编辑中' : '') + '</span><button class="link" id="clear-route">清空</button></div>' + draftHtml + legsHtml + saveHtml +
       '<div class="dm-section-label">大家保存的路线</div>' + savedHtml + (stops.length ? '<button class="btn ghost dm-btn-ghost" id="load-default" style="margin-top:9px;width:100%">＋ 从地点列表继续加站</button>' : "");
   }
   function renderAll() {
@@ -633,6 +735,7 @@
   function routeById(id) { return S.savedRoutes.find(r => r.id === id); }
   function openRouteDetail(id) {
     if (!routeById(id)) return;
+    S.mapRouteId = id; S.routeFocus = true; renderMap();
     S.routeDetail = id; renderRouteDetail(); $("#route-modal").classList.remove("hidden");
   }
   function renderRouteDetail() {
@@ -677,6 +780,10 @@
       if (e.target.closest("#hotel-search")) { searchHotels(); return; }
       pickHotel(e);
     });
+    $("#map-route-overlay").addEventListener("click", e => {
+      if (e.target.closest("#map-route-edit")) { if (S.mapRouteId) loadRoute(S.mapRouteId); switchTab("routes"); closeModal("route-modal"); return; }
+      if (e.target.closest("#map-route-detail")) { if (S.mapRouteId) openRouteDetail(S.mapRouteId); return; }
+    });
     $("#map-top").addEventListener("click", e => {
       const b = e.target.closest(".dm-filter"); if (!b) return;
       S.filter = b.dataset.cat; document.querySelectorAll(".dm-filter").forEach(x => x.classList.toggle("active", x === b)); renderAll();
@@ -694,6 +801,8 @@
       const card = e.target.closest("[data-place]"); if (card) { S.selected = card.dataset.place; S.detail = S.selected; renderAll(); openDetail(); }
     });
     $("#routes-panel").addEventListener("click", e => {
+      const jp = e.target.closest("[data-journey-place]");
+      if (jp) { const jpPlace = placeById(jp.dataset.journeyPlace); if (jpPlace && S.map) S.map.flyTo([jpPlace.lat, jpPlace.lng], 14, {duration:.55}); S.selected = jp.dataset.journeyPlace; S.detail = S.selected; renderAll(); openDetail(); return; }
       const up = e.target.closest("[data-route-up]"); const down = e.target.closest("[data-route-down]"); const del = e.target.closest("[data-route-del]");
       if (up) { const i = Number(up.dataset.routeUp); if (i>0) { [S.draft[i-1],S.draft[i]]=[S.draft[i],S.draft[i-1]]; renderRoutes(); drawDraftRoute(); } return; }
       if (down) { const i = Number(down.dataset.routeDown); if (i<S.draft.length-1) { [S.draft[i+1],S.draft[i]]=[S.draft[i],S.draft[i+1]]; renderRoutes(); drawDraftRoute(); } return; }
@@ -914,6 +1023,7 @@
   }
   function loadRoute(id) {
     const r = routeById(id); if (!r) return;
+    S.mapRouteId = r.id; S.routeFocus = true;
     S.draft = (r.placeIds || []).filter(x => placeById(x));
     S.draftLegs = normalizedLegs(routeTown(), (r.legs || []).slice());
     S.draftName = r.name; S.editingRouteId = r.id; S.routeShared = !!r.editableByAll; S.draftCanEdit = !!r.canEdit;
@@ -961,7 +1071,16 @@
     // 默认选中第一个地点，地图聚焦
     if (!S.selected && S.data.places && S.data.places.length) S.selected = S.data.places[0].id;
     renderAll();
-    setTimeout(() => { if (S.map && S.data.places.length) S.map.fitBounds(S.data.places.map(p=>[p.lat,p.lng]), {padding:[34,34], maxZoom:13}); }, 150);
+    if (S.savedRoutes.length) switchTab("routes");
+    setTimeout(() => {
+      if (!S.map) return;
+      const view = routeById(S.mapRouteId);
+      if (view && (view.placeIds||[]).length) {
+        const pts = (view.placeIds||[]).map(placeById).filter(Boolean).map(p=>[p.lat,p.lng]);
+        if (pts.length) { S.map.fitBounds(pts, {padding:[70,70], maxZoom:13}); return; }
+      }
+      if (S.data.places.length) S.map.fitBounds(S.data.places.map(p=>[p.lat,p.lng]), {padding:[34,34], maxZoom:13});
+    }, 150);
   }
   init().catch(e => toast(e.message || "页面加载失败", true));
 })();
