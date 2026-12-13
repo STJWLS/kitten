@@ -106,6 +106,60 @@
   .dm-journey-leg { display:flex; align-items:center; gap:6px; margin: 1px 0 1px 28px; font-size:9px; color:#a88d90; }
   .dm-journey-leg .pill { border:1px solid #e8d7ce; background:#fffaf4; border-radius:999px; padding:2px 6px; color:#8e6a63; }
   .dm-journey-leg .dash { height:1px; flex:1; background:repeating-linear-gradient(90deg,#e3cdc5 0 3px,transparent 3px 7px); }
+  .dm-search-hero { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; padding:12px 14px; border-radius:15px; background:linear-gradient(120deg,#4f3542,#7c4a5c 55%,#b76574); color:#fff8f4; margin-bottom:10px; box-shadow:0 8px 22px rgba(87,45,58,.18); }
+  .dm-search-hero .eyebrow { font:700 8px/1 var(--sans); letter-spacing:.2em; color:#e9c8cb; }
+  .dm-search-hero .route { font-family:var(--serif); font-size:20px; line-height:1.25; margin-top:4px; }
+  .dm-search-hero .route i { font-style:normal; color:#efb8b9; padding:0 5px; }
+  .dm-search-hero .sub { font-size:9.5px; color:#e5c6c9; margin-top:3px; }
+  .dm-search-kpis { display:flex; gap:14px; flex-shrink:0; }
+  .dm-search-kpis div { text-align:right; }
+  .dm-search-kpis b { display:block; font-family:var(--mono); font-size:17px; color:#fff; }
+  .dm-search-kpis span { font-size:8.5px; color:#e2c0c4; letter-spacing:.05em; }
+  .dm-time-board { position:relative; height:82px; margin:2px 0 10px; padding:10px 10px 18px; border:1px solid #efe0d8; border-radius:13px; background:linear-gradient(180deg,#fffdfa,#fbf3ed); overflow:hidden; }
+  .dm-time-board .axis { position:absolute; left:10px; right:10px; bottom:14px; height:1px; background:#ead6cf; }
+  .dm-time-board .tick { position:absolute; bottom:10px; transform:translateX(-50%); font:8px var(--mono); color:#b49a9e; }
+  .dm-time-dot { position:absolute; transform:translate(-50%,50%); width:11px; height:11px; border-radius:50%; background:#bf5f78; border:2px solid #fff; box-shadow:0 2px 6px rgba(100,50,65,.25); cursor:pointer; transition:.15s; z-index:2; }
+  .dm-time-dot:hover { transform:translate(-50%,50%) scale(1.35); z-index:3; }
+  .dm-time-dot.morning { background:#c98a62; } .dm-time-dot.afternoon { background:#bf5f78; } .dm-time-dot.evening { background:#6f5d7c; }
+  .dm-filter-line { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0 0 9px; }
+  .dm-chip { border:1px solid #ecdad2; background:#fffdfa; color:#987d81; border-radius:999px; padding:4px 9px; font:inherit; font-size:9.5px; cursor:pointer; }
+  .dm-chip.active { background:#6d4654; border-color:#6d4654; color:#fff; }
+  .dm-sort { margin-left:auto; border:1px solid #ecdad2; background:#fffdfa; border-radius:8px; padding:4px 6px; font:inherit; font-size:9.5px; color:#82686d; }
+  .dm-train-cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .dm-train-card { border:1px solid #efdfd7; border-radius:13px; background:linear-gradient(155deg,#fffdfa,#fdf6f0); padding:9px 10px; cursor:pointer; transition:.16s; }
+  .dm-train-card:hover { transform:translateY(-1px); border-color:#dfbdb6; box-shadow:0 8px 18px rgba(100,55,68,.1); }
+  .dm-train-card .top { display:flex; align-items:center; gap:6px; }
+  .dm-train-card .top b { font-family:var(--mono); font-size:12px; color:#7b4b59; }
+  .dm-train-card .badge { margin-left:auto; font-size:8px; border:1px solid #ebd7c6; color:#a0784b; border-radius:999px; padding:2px 6px; }
+  .dm-train-card .times { display:flex; align-items:center; gap:6px; margin:7px 0 5px; }
+  .dm-train-card .time { font-family:var(--mono); font-size:15px; color:#4f3740; }
+  .dm-train-card .station { font-size:8.5px; color:#a68c90; margin-top:1px; }
+  .dm-train-card .rail { flex:1; height:1px; background:repeating-linear-gradient(90deg,#dcc3bc 0 4px,transparent 4px 8px); position:relative; }
+  .dm-train-card .rail::after { content:"›"; position:absolute; right:-2px; top:-9px; color:#b9868a; font-size:13px; }
+  .dm-train-card .bottom { display:flex; align-items:center; gap:5px; border-top:1px dashed #f0e1d9; padding-top:5px; }
+  .dm-train-card .price { font-family:var(--mono); font-weight:700; font-size:13px; color:#b25e45; }
+  .dm-train-card .seats { font-size:8px; color:#a58b8f; }
+  .dm-train-card .more { margin-left:auto; font-size:8px; color:#8e6570; }
+  .dm-hotel-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+  .dm-hotel-card { border:1px solid #efdfd7; border-radius:14px; overflow:hidden; background:#fffdfa; cursor:pointer; transition:.16s; }
+  .dm-hotel-card:hover { transform:translateY(-1px); box-shadow:0 8px 18px rgba(100,55,68,.1); border-color:#dfbdb6; }
+  .dm-hotel-cover { height:66px; padding:9px 11px; display:flex; flex-direction:column; justify-content:space-between; background:linear-gradient(120deg,#ead6cc,#f4e7dc 55%,#d9b8b4); }
+  .dm-hotel-cover .city { font-size:8px; letter-spacing:.12em; color:#8f6d70; }
+  .dm-hotel-cover .glyph { font-size:22px; opacity:.82; }
+  .dm-hotel-info { padding:8px 10px 9px; }
+  .dm-hotel-info b { display:block; font-size:11px; color:#5f4048; line-height:1.35; }
+  .dm-hotel-info span { display:block; font-size:8.5px; color:#a78c90; margin-top:3px; line-height:1.35; }
+  .dm-hotel-info .add { margin-top:6px; font-size:8.5px; color:#9a5365; font-weight:600; }
+  .dm-query-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:13px; background:linear-gradient(120deg,#f7e9df,#fdf8f2); border:1px solid #efded5; margin-bottom:9px; }
+  .dm-query-summary b { font-family:var(--serif); font-size:15px; color:#5c3c45; }
+  .dm-query-summary span { font-size:9px; color:#9e8286; }
+  .dm-query-grid { display:grid; grid-template-columns:1fr; gap:7px; }
+  .dm-query-card { border:1px solid #efdfd7; border-radius:12px; background:#fffdfa; padding:9px 10px; cursor:pointer; transition:.15s; }
+  .dm-query-card:hover { border-color:#dfbdb6; background:#fff9f5; }
+  .dm-query-card .t { font-size:11px; color:#5c3d46; font-weight:600; }
+  .dm-query-card .s { font-size:9px; color:#a1878b; margin-top:3px; line-height:1.4; }
+  .dm-query-card .u { font-size:8px; color:#b29a9d; margin-top:3px; word-break:break-all; }
+  @media (max-width:700px) { .dm-train-cards,.dm-hotel-grid { grid-template-columns:1fr; } .dm-search-hero { flex-direction:column; align-items:flex-start; } .dm-search-kpis { width:100%; justify-content:space-between; } }
   .dm-add-mode { cursor: crosshair !important; }
   .dm-side { display: flex; flex-direction: column; max-height: calc(clamp(430px,61vh,650px) + 55px); }
   .dm-side-tabs { display: flex; gap: 4px; padding: 9px 10px 0; border-bottom: 1px solid #f0e1d9; }
@@ -433,7 +487,7 @@
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}, ai:{emoji:"🤖",name:"AI 助手"}};
   const TRANSPORT_MODES = [["train","🚄 高铁"],["flight","✈️ 飞机"],["coach","🚌 大巴"],["drive","🚗 自驾"],["taxi","🚕 打车"],["subway","🚇 地铁"],["walk","🚶 步行"],["unknown","— 未设置"]];
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[], travelTab:"train", travelResults:[], travelBusy:false, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[], travelTab:"train", travelResults:[], travelBusy:false, travelTrainFilter:"all", travelTrainSort:"depart", travelRouteMeta:null, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -775,6 +829,7 @@
     $("#add-place-btn").addEventListener("click", () => setAddMode(!S.addMode));
     $("#ctrip-btn").addEventListener("click", () => openTravelModal("train"));
     $("#travel-modal").addEventListener("click", onTravelClick);
+    $("#travel-modal").addEventListener("change", e => { if (e.target && e.target.id === "train-sort") { S.travelTrainSort = e.target.value; renderTrainResults(); } });
     $("#hotel-modal").addEventListener("click", e => {
       if (e.target.closest("[data-close]")) { closeModal("hotel-modal"); return; }
       if (e.target.closest("#hotel-search")) { searchHotels(); return; }
@@ -868,6 +923,66 @@
     }
     $("#travel-results").innerHTML = '<div class="empty dm-empty">选择上方类型，输入关键词查询携程公开数据。</div>';
   }
+  function trainMinutes(t) {
+    const m = String(t || "").match(/(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+  }
+  function trainDurationMins(txt) {
+    const h = String(txt || "").match(/(\d+)时/), m = String(txt || "").match(/(\d+)分/);
+    return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
+  }
+  function trainPeriod(t) {
+    const m = trainMinutes(t);
+    if (m < 12 * 60) return "morning";
+    if (m < 18 * 60) return "afternoon";
+    return "evening";
+  }
+  function filteredTrains() {
+    let rows = (S.travelTrainRows || []).slice();
+    if (S.travelTrainFilter !== "all") rows = rows.filter(x => trainPeriod(x.depart) === S.travelTrainFilter);
+    if (S.travelTrainSort === "price") rows.sort((a,b) => Number(a.price||1e9) - Number(b.price||1e9));
+    else if (S.travelTrainSort === "duration") rows.sort((a,b) => trainDurationMins(a.duration) - trainDurationMins(b.duration));
+    else rows.sort((a,b) => trainMinutes(a.depart) - trainMinutes(b.depart));
+    return rows;
+  }
+  function renderTrainResults() {
+    const box = $("#travel-results");
+    const all = S.travelTrainRows || [];
+    if (!all.length) { box.innerHTML = '<div class="empty dm-empty">没有查询到公开车次，换个站名或日期试试。</div>'; return; }
+    const meta = S.travelRouteMeta || {};
+    const prices = all.map(x => Number(x.price)).filter(x => x > 0);
+    const minPrice = prices.length ? Math.min(...prices) : null;
+    const fastest = all.slice().sort((a,b) => trainDurationMins(a.duration) - trainDurationMins(b.duration))[0];
+    const times = all.map(x => trainMinutes(x.depart)).filter(Boolean);
+    const minT = Math.min(...times), maxT = Math.max(...times, minT + 60);
+    const span = Math.max(1, maxT - minT);
+    const loP = minPrice || 1, hiP = prices.length ? Math.max(...prices) : loP + 1;
+    const pspan = Math.max(1, hiP - loP);
+    const dots = all.map(x => {
+      const left = ((trainMinutes(x.depart) - minT) / span) * 100;
+      const bottom = 18 + ((Number(x.price || loP) - loP) / pspan) * 36;
+      return '<span class="dm-time-dot ' + trainPeriod(x.depart) + '" style="left:' + Math.max(1, Math.min(99, left)) + '%;bottom:' + bottom + 'px" title="' + esc(x.train) + ' · ' + esc(x.depart) + ' · ¥' + esc(x.price) + '"></span>';
+    }).join("");
+    const ticks = [minT, minT + span/2, maxT].map((m, i) => '<span class="tick" style="left:' + (i === 0 ? 10 : (i === 1 ? 50 : 90)) + '%">' + String(Math.floor(m/60)).padStart(2,"0") + ':' + String(m%60).padStart(2,"0") + '</span>').join("");
+    const chips = [["all","全部"],["morning","上午"],["afternoon","下午"],["evening","晚间"]].map(x => '<button class="dm-chip ' + (S.travelTrainFilter === x[0] ? "active" : "") + '" data-train-filter="' + x[0] + '">' + x[1] + '</button>').join("");
+    const rows = filteredTrains();
+    const cards = rows.map(x => '<div class="dm-train-card" data-train-no="' + esc(x.train || "") + '"><div class="top"><b>' + esc(x.train || "—") + '</b><span class="badge">' + esc(x.duration || "—") + '</span></div>' +
+      '<div class="times"><div><div class="time">' + esc(x.depart || "?") + '</div><div class="station">' + esc(x.fromStation || "") + '</div></div><div class="rail"></div><div><div class="time">' + esc(x.arrive || "?") + '</div><div class="station">' + esc(x.toStation || "") + '</div></div></div>' +
+      '<div class="bottom"><span class="price">' + (x.price ? '¥' + esc(x.price) : '—') + '</span><span class="seats">' + esc((x.seats || []).slice(0,2).join(' · ') || "点击看经停") + '</span><span class="more">经停 ›</span></div></div>').join("");
+    box.innerHTML = '<div class="dm-search-hero"><div><div class="eyebrow">CTRIP · TRAIN SEARCH</div><div class="route">' + esc(meta.frm || "出发地") + ' <i>→</i> ' + esc(meta.to || "目的地") + '</div><div class="sub">' + esc(meta.date || "") + ' · 携程公开时刻表 · 点击车次看经停</div></div>' +
+      '<div class="dm-search-kpis"><div><b>' + all.length + '</b><span>车次</span></div><div><b>' + (minPrice ? '¥' + minPrice : '—') + '</b><span>最低价</span></div><div><b>' + (fastest ? esc(fastest.duration || "—") : "—") + '</b><span>最快</span></div></div></div>' +
+      '<div class="dm-time-board"><div class="axis"></div>' + dots + ticks + '</div>' +
+      '<div class="dm-filter-line">' + chips + '<select class="dm-sort" id="train-sort"><option value="depart"' + (S.travelTrainSort === "depart" ? " selected" : "") + '>出发时间</option><option value="price"' + (S.travelTrainSort === "price" ? " selected" : "") + '>价格从低到高</option><option value="duration"' + (S.travelTrainSort === "duration" ? " selected" : "") + '>历时最短</option></select></div>' +
+      '<div class="dm-train-cards">' + (cards || '<div class="empty dm-empty">这个时段没有车次</div>') + '</div>';
+  }
+  function renderHotelSearchResults() {
+    const rows = S.travelResults || [];
+    const box = $("#travel-results");
+    if (!rows.length) { box.innerHTML = '<div class="empty dm-empty">没有带坐标的酒店候选，换个城市/商圈试试。</div>'; return; }
+    const cities = rows.map(x => x.cityName).filter((x,i,a) => x && a.indexOf(x) === i);
+    const cards = rows.map((h, i) => '<div class="dm-hotel-card" data-travel-hotel="' + i + '"><div class="dm-hotel-cover"><span class="city">' + esc(h.cityName || "CITY") + '</span><span class="glyph">🏨</span></div><div class="dm-hotel-info"><b>' + esc(h.name || "酒店") + '</b><span>' + esc(h.displayName || h.cityName || "") + '</span><span class="add">＋ 加入地图</span></div></div>').join("");
+    box.innerHTML = '<div class="dm-query-summary"><div><b>酒店候选</b><br><span>携程公开联想 · 高德补全坐标</span></div><div><span>' + rows.length + ' 家 · ' + esc(cities.join(" / ")) + '</span></div></div><div class="dm-hotel-grid">' + cards + '</div>';
+  }
   async function searchTravel() {
     if (S.travelBusy) return; S.travelBusy = true;
     const box = $("#travel-results"); box.innerHTML = '<div class="empty dm-empty">查询中…</div>';
@@ -877,16 +992,14 @@
         const date = $("#travel-date").value || "";
         if (!frm || !to) { toast("请输入出发地和目的地", true); return; }
         const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"train", from:frm, to:to, date:date}).toString());
-        S.travelResults = j.trains || [];
-        if (!S.travelResults.length) { box.innerHTML = '<div class="empty dm-empty">没有查询到公开车次，换个站名或日期试试。</div>'; return; }
-        box.innerHTML = '<div class="note">来源：携程公开时刻表 · 实际购票请以携程/12306为准 · 点击车次查看经停站</div><div class="list">' + S.travelResults.map(x => '<div class="dm-train-result" data-train-no="' + esc(x.train || "") + '"><span class="dm-train-no">' + esc(x.train || "—") + '</span><span class="dm-train-times">' + esc(x.depart || "?") + ' <small>→</small> ' + esc(x.arrive || "?") + '<br><small>' + esc(x.fromStation || "") + ' → ' + esc(x.toStation || "") + '</small></span><span class="dm-train-price"><b>' + (x.price ? '¥' + esc(x.price) : '—') + '</b><span>' + esc((x.seats || []).slice(0,2).join(' · ') || "点击查看经停") + '</span></span><span class="dm-source-badge">携程</span></div>').join("") + '</div>';
+        S.travelTrainRows = j.trains || []; S.travelRouteMeta = {frm:frm, to:to, date:date};
+        renderTrainResults();
       } else {
         const q = ($("#travel-hotel-q").value || "").trim();
         if (!q) { toast("请输入城市/商圈/酒店", true); return; }
         const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"hotel", q:q}).toString());
         S.travelResults = (j.results || []).filter(x => x.type === "Hotel" && Number(x.lat) && Number(x.lon));
-        if (!S.travelResults.length) { box.innerHTML = '<div class="empty dm-empty">没有带坐标的酒店候选，换个城市/商圈试试。</div>'; return; }
-        box.innerHTML = '<div class="note">来源：携程公开酒店联想 · 坐标由高德补全 · 价格/房态请以携程实时页为准</div><div class="list">' + S.travelResults.map((h, i) => '<div class="row dm-transport-result" data-travel-hotel="' + i + '"><div class="grow"><div class="t">' + esc(h.name || "酒店") + '</div><div class="s">' + esc(h.displayName || h.cityName || "") + '</div></div><span class="dm-source-badge">携程</span></div>').join("") + '</div>';
+        renderHotelSearchResults();
       }
     } catch (e) { box.innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>'; }
     finally { S.travelBusy = false; }
@@ -908,8 +1021,12 @@
     if (e.target.closest("[data-close]")) { closeModal("travel-modal"); return; }
     const tab = e.target.closest("[data-travel]");
     if (tab) { S.travelTab = tab.dataset.travel; renderTravelModal(); return; }
+    if (!e.target.closest(".dm-train-card") && e.target.closest("#travel-search-btn")) { searchTravel(); return; }
+    const filter = e.target.closest("[data-train-filter]");
+    if (filter) { S.travelTrainFilter = filter.dataset.trainFilter; renderTrainResults(); return; }
+    if (e.target.closest("#train-stops-back")) { renderTrainResults(); return; }
+    if (e.target.id === "train-sort") { S.travelTrainSort = e.target.value; renderTrainResults(); return; }
     if (e.target.closest("#travel-search-btn")) { searchTravel(); return; }
-    if (e.target.closest("#train-stops-back")) { renderTravelModal(); return; }
     const train = e.target.closest("[data-train-no]");
     if (train) { showTrainStops(train.dataset.trainNo); return; }
     const pick = e.target.closest("[data-travel-hotel]");
@@ -984,11 +1101,12 @@
     const note = src.includes("高德") ? "高德地图市内路线规划；实际路况以现场为准。" :
       (src.includes("携程") ? "携程公开时刻表；实际购票请以携程/12306实时页面为准。" :
        "查询结果来自公开网页；实际信息请以官方渠道为准。");
-    let html = '<div class="note">' + esc(note) + ' 点击一条结果可把它记为当前路段的交通信息。</div>';
+    let html = '<div class="note">' + esc(note) + ' 点击卡片可把它记为当前路段的交通信息。</div>';
     if (err) html += '<div class="empty dm-empty">' + esc(err.error) + '</div>';
     else if (!rows.length) html += '<div class="empty dm-empty">没有检索到结果，换个日期或关键词试试。</div>';
-    else html += '<div class="list">' + rows.map((r, i) =>
-      '<div class="row dm-transport-result" data-transport-pick="' + i + '"><div class="grow"><div class="t">' + esc(r.title || "未命名结果") + '</div><div class="s">' + esc(r.snippet || "") + '</div><div class="u">' + esc(r.url || "") + '</div></div></div>'
+    else html += '<div class="dm-query-summary"><div><b>' + (src.includes("高德") ? "高德路线方案" : (src.includes("携程") ? "携程车次" : "检索结果")) + '</b><br><span>' + esc(note) + '</span></div><div><span>' + rows.length + ' 条结果</span></div></div>' +
+      '<div class="dm-query-grid">' + rows.map((r, i) =>
+      '<div class="dm-query-card" data-transport-pick="' + i + '"><div class="t">' + esc(r.title || "未命名结果") + '</div><div class="s">' + esc(r.snippet || "") + '</div><div class="u">' + esc(r.url || "") + '</div></div>'
     ).join("") + '</div>';
     $("#transport-body").innerHTML = html + '<div class="dm-form-actions"><button class="btn ghost" data-close="transport-modal">关闭</button></div>';
   }
