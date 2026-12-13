@@ -2444,6 +2444,54 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             return [{"error": str(e)[:200]}]
 
+    def _ctrip_public_train_search(self, frm, to, date=""):
+        """Public, non-logged-in Ctrip mobile timetable page parser.
+
+        This never uses consumer cookies/account login. It only reads a public
+        page that Ctrip serves without authentication, then parses train rows.
+        """
+        frm = str(frm or "").strip()[:80]
+        to = str(to or "").strip()[:80]
+        if not frm or not to:
+            return []
+        urls = []
+        try:
+            for q in ("m.ctrip.com %s 到 %s 火车票" % (frm, to),
+                      "site:m.ctrip.com/html5/trains %s %s" % (frm, to)):
+                for x in self._web_search_results(q, 8):
+                    u = x.get("url") if isinstance(x, dict) else ""
+                    if isinstance(u, str) and "m.ctrip.com/html5/trains/" in u and u not in urls:
+                        urls.append(u)
+            if not urls:
+                return []
+            for url in urls[:3]:
+                try:
+                    req = urllib.request.Request(url, headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+                        "Accept-Language": "zh-CN,zh;q=0.9",
+                    })
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        raw = r.read(1500000).decode("utf-8", "replace")
+                    rows = []
+                    seen = set()
+                    for m in re.finditer(r'TrainNumber:"([GDCKZ]\d{1,4})".{0,450}?DepartTime:"(\d{2}:\d{2})".{0,250}?ArriveTime:"(\d{2}:\d{2})"', raw, re.S):
+                        train, dep, arr = m.group(1), m.group(2), m.group(3)
+                        if train in seen:
+                            continue
+                        seen.add(train)
+                        rows.append({"train": train, "depart": dep, "arrive": arr,
+                                     "title": "%s  %s → %s" % (train, dep, arr),
+                                     "url": url, "source": "携程公开时刻表", "date": date})
+                        if len(rows) >= 30:
+                            break
+                    if rows:
+                        return rows
+                except Exception:
+                    continue
+        except Exception:
+            pass
+        return []
+
     def _ai_tool_execute(self, user, module, name, args, dry_run=False):
         args = args if isinstance(args, dict) else {}
         allowed = [t.get("name") for t in self._ai_tool_defs(module)]
@@ -3198,8 +3246,16 @@ class Handler(BaseHTTPRequestHandler):
                           "drive": "自驾 路线 时间", "taxi": "打车 费用", "subway": "地铁 路线", "walk": "步行 路线"}
                 date = str(args.get("date") or "").strip()[:20]
                 query = "%s 到 %s %s %s" % (frm, to, date, labels.get(mode, "交通 班次"))
+                if mode == "train":
+                    train_rows = self._ctrip_public_train_search(frm, to, date)
+                    if train_rows:
+                        return {"from": frm, "to": to, "mode": mode, "date": date, "query": query,
+                                "results": [{"title": x["title"], "url": x["url"],
+                                             "snippet": "携程公开时刻表；实际购票请以 12306/携程实时页面为准"}
+                                            for x in train_rows[:12]], "trains": train_rows[:12],
+                                "source": "携程公开时刻表"}
                 return {"from": frm, "to": to, "mode": mode, "date": date, "query": query,
-                        "results": self._web_search_results(query, 6), "source": "Bing 公开网页"}
+                        "results": self._web_search_results(query, 6), "source": "公开网页搜索"}
 
             if name == "date_map_reset_empty":
                 data = _dm_do("reset_empty", {})

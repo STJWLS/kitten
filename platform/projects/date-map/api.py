@@ -25,7 +25,15 @@ def handle(handler, method, path, parsed):
             "taxi": "打车 费用", "subway": "地铁 路线", "walk": "步行 路线",
         }
         query = "%s 到 %s %s %s" % (frm, to, date, labels.get(mode, "交通 班次"))
+        if mode == "train":
+            trains = handler._ctrip_public_train_search(frm, to, date)
+            if trains:
+                return handler._json(ok(from_city=frm, to=to, date=date, mode=mode, query=query,
+                                       results=[{"title": x["title"], "url": x["url"],
+                                                 "snippet": "携程公开时刻表；实际购票请以携程/12306实时页面为准"}
+                                                for x in trains[:12]],
+                                       trains=trains[:12], source="携程公开时刻表"))
         results = handler._web_search_results(query, 6)
         return handler._json(ok(from_city=frm, to=to, date=date, mode=mode, query=query,
-                               results=results, source="Bing 公开网页"))
+                               results=results, source="公开网页搜索"))
     return False
