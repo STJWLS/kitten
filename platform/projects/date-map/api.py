@@ -42,6 +42,13 @@ def handle(handler, method, path, parsed):
                                              "train": x.get("train"), "depart": x.get("depart"), "arrive": x.get("arrive"),
                                              "price": x.get("price"), "seats": x.get("seats") or []} for x in rows[:20]],
                                    trains=rows[:20]))
+        if kind == "hotel_detail":
+            hid = str((q.get("id") or [""])[0]).strip()
+            if not hid:
+                raise ProjectError("bad_request", "需要酒店 id", 400)
+            return handler._json(ok(kind="hotel_detail",
+                                   detail=handler._ctrip_hotel_detail(hid, (q.get("checkin") or [""])[0], (q.get("checkout") or [""])[0])))
+
         if kind == "hotel":
             query = str((q.get("q") or q.get("query") or [""])[0]).strip()[:80]
             if not query:

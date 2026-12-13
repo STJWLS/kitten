@@ -2276,6 +2276,8 @@ class Handler(BaseHTTPRequestHandler):
              "parameters": {"type": "object", "properties": {"type": {"type": "string", "description": "train 或 hotel"},
                  "from": {"type": "string"}, "to": {"type": "string"}, "date": {"type": "string"},
                  "query": {"type": "string"}}, "required": ["type"]}},
+            {"name": "date_map_hotel_detail", "description": "读取携程公开酒店详情页的概述图和公开挂牌/套餐参考价",
+             "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "checkin": {"type": "string"}, "checkout": {"type": "string"}}, "required": ["id"]}},
             {"name": "date_map_train_stops", "description": "读取携程公开车次经停站、进站/发车时间和停留时间",
              "parameters": {"type": "object", "properties": {"train": {"type": "string"}}, "required": ["train"]}},
             {"name": "date_map_hotel_suggest", "description": "通过携程公开酒店联想接口查询城市/商圈/酒店候选（无需登录）",
@@ -2613,6 +2615,64 @@ class Handler(BaseHTTPRequestHandler):
                     "detail": "高德地图路线规划，实际路况以现场为准。"}
         except Exception:
             return None
+
+    def _ctrip_hotel_detail(self, hotel_id, checkin="", checkout=""):
+        """Render the public Ctrip hotel detail page, then use BeautifulSoup
+        to extract the overview photos and the publicly visible package price.
+        No account/cookie is used.
+        """
+        hotel_id = re.sub(r"[^0-9]", "", str(hotel_id or ""))[:12]
+        if not hotel_id:
+            return None
+        ci = str(checkin or "").strip()[:10] or datetime.now(TZ).strftime("%Y-%m-%d")
+        co = str(checkout or "").strip()[:10] or (datetime.strptime(ci, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+        url = "https://m.ctrip.com/html5/hotel/hoteldetail/%s.html?checkin=%s&checkout=%s" % (hotel_id, ci, co)
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(headless=True)
+                page = browser.new_page(viewport={"width": 1200, "height": 900})
+                page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_timeout(6500)
+                html = page.content()
+                browser.close()
+            soup = BeautifulSoup(html, "lxml")
+            title = soup.title.get_text(" ", strip=True) if soup.title else ""
+            name = title.split("预订")[0].replace("携程酒店-", "").strip() if title else ""
+            images = []
+            for img in soup.find_all("img"):
+                src = img.get("src") or ""
+                if "dimg04.c-ctrip.com" in src and src not in images:
+                    images.append(src)
+                if len(images) >= 4:
+                    break
+            text = soup.get_text(" ", strip=True)
+            price = None
+            label = "未公开"
+            # The public page exposes package prices; room-level prices often
+            # end up behind a consumer login ("登录看低价").
+            for marker in ("预售套餐", "酒店套餐", "房型"):
+                i = text.find(marker)
+                if i < 0:
+                    continue
+                segment = text[i:i + 4500]
+                vals = []
+                for m in re.finditer(r"¥\s*([\d,]{3,7})", segment):
+                    try:
+                        v = int(m.group(1).replace(",", ""))
+                    except Exception:
+                        continue
+                    if 200 <= v <= 100000:
+                        vals.append(v)
+                if vals:
+                    price = min(vals)
+                    label = "公开套餐参考价" if marker != "房型" else "公开价格"
+                    break
+            return {"hotelId": hotel_id, "name": name, "images": images[:3],
+                    "price": price, "priceLabel": label, "url": url,
+                    "checkin": ci, "checkout": co, "source": "携程公开酒店详情"}
+        except Exception as e:
+            return {"hotelId": hotel_id, "error": str(e)[:200], "url": url}
 
     def _ctrip_train_stops(self, train_no):
         train_no = re.sub(r"[^A-Za-z0-9]", "", str(train_no or ""))[:12]
@@ -3432,6 +3492,12 @@ class Handler(BaseHTTPRequestHandler):
                 data = _dm_do("comment_route", {"routeId": r.get("id"), "text": args.get("text"), "as_ai": True})
                 return {"commented": r.get("name"), "comments": len(r.get("comments") or []) + 1,
                         "ui": {"module": "date-map", "actions": [{"type": "reload_host"}]}}
+
+            if name == "date_map_hotel_detail":
+                hid = str(args.get("id") or "").strip()
+                if not hid:
+                    raise ProjectError("bad_request", "需要酒店 id", 400)
+                return self._ctrip_hotel_detail(hid, args.get("checkin") or "", args.get("checkout") or "")
 
             if name == "date_map_train_stops":
                 train = str(args.get("train") or "").strip()
