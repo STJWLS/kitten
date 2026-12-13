@@ -448,25 +448,11 @@
   </div>
 </div>
 
-<!-- 携程酒店联想 -->
-<div class="modal hidden" id="hotel-modal">
-  <div class="modal-box dm-modal-box">
-    <div class="modal-head dm-modal-head">
-      <div><h2>🏨 携程酒店</h2><div class="sub">公开酒店联想接口 · 可把候选酒店直接加入地图</div></div>
-      <button class="dm-modal-close" data-close="hotel-modal">×</button>
-    </div>
-    <div class="dm-modal-body">
-      <div class="dm-comment-form"><input class="input" id="hotel-query" maxlength="80" placeholder="输入城市、商圈或酒店名"><button class="btn primary" id="hotel-search">查询</button></div>
-      <div id="hotel-results" style="margin-top:10px"></div>
-    </div>
-  </div>
-</div>
-
 <!-- 携程统一入口 -->
 <div class="modal hidden" id="travel-modal">
   <div class="modal-box dm-modal-box">
     <div class="modal-head dm-modal-head">
-      <div><h2>携程 · 行程与酒店</h2><div class="sub">公开页面/接口 · 无需登录 · 高铁时刻与酒店联想统一查询</div></div>
+      <div><h2>携程 · 行程与酒店</h2><div class="sub">公开页面 · BS4 解析 · 无需登录 · 高铁与酒店统一查询</div></div>
       <button class="dm-modal-close" data-close="travel-modal">×</button>
     </div>
     <div class="dm-modal-body">
@@ -493,7 +479,7 @@
   const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}, ai:{emoji:"🤖",name:"AI 助手"}};
   const TRANSPORT_MODES = [["train","🚄 高铁"],["flight","✈️ 飞机"],["coach","🚌 大巴"],["drive","🚗 自驾"],["taxi","🚕 打车"],["subway","🚇 地铁"],["walk","🚶 步行"],["unknown","— 未设置"]];
 
-  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", hotelResults:[], travelTab:"train", travelResults:[], travelBusy:false, travelTrainFilter:"all", travelTrainSort:"depart", travelRouteMeta:null, hotelDetailCache:{}, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], map:null, markers:null, routeLine:null, tempMarker:null, editingRouteId:null, routeShared:false, draftCanEdit:true, routeDetail:null, draftLegs:[], transportDate:new Date().toISOString().slice(0,10), transportLeg:null, transportResults:[], transportSource:"", travelTab:"train", travelResults:[], travelBusy:false, travelTrainFilter:"all", travelTrainSort:"depart", travelRouteMeta:null, hotelDetailCache:{}, mapRouteId:null, mapRouteLayer:null, mapRouteMarkers:null, routeFocus:true };
   const $ = (sel) => document.querySelector(sel);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
@@ -836,11 +822,6 @@
     $("#ctrip-btn").addEventListener("click", () => openTravelModal("train"));
     $("#travel-modal").addEventListener("click", onTravelClick);
     $("#travel-modal").addEventListener("change", e => { if (e.target && e.target.id === "train-sort") { S.travelTrainSort = e.target.value; renderTrainResults(); } });
-    $("#hotel-modal").addEventListener("click", e => {
-      if (e.target.closest("[data-close]")) { closeModal("hotel-modal"); return; }
-      if (e.target.closest("#hotel-search")) { searchHotels(); return; }
-      pickHotel(e);
-    });
     $("#map-route-overlay").addEventListener("click", e => {
       if (e.target.closest("#map-route-edit")) { if (S.mapRouteId) loadRoute(S.mapRouteId); switchTab("routes"); closeModal("route-modal"); return; }
       if (e.target.closest("#map-route-detail")) { if (S.mapRouteId) openRouteDetail(S.mapRouteId); return; }
@@ -981,22 +962,22 @@
       '<div class="dm-filter-line">' + chips + '<select class="dm-sort" id="train-sort"><option value="depart"' + (S.travelTrainSort === "depart" ? " selected" : "") + '>出发时间</option><option value="price"' + (S.travelTrainSort === "price" ? " selected" : "") + '>价格从低到高</option><option value="duration"' + (S.travelTrainSort === "duration" ? " selected" : "") + '>历时最短</option></select></div>' +
       '<div class="dm-train-cards">' + (cards || '<div class="empty dm-empty">这个时段没有车次</div>') + '</div>';
   }
-  function hotelDetail(h) { return S.hotelDetailCache[h.id] || null; }
+  function hotelDetail(h) { return h || null; }
   function renderHotelSearchResults() {
     const rows = S.travelResults || [];
     const box = $("#travel-results");
-    if (!rows.length) { box.innerHTML = '<div class="empty dm-empty">没有带坐标的酒店候选，换个城市/商圈试试。</div>'; return; }
-    const cities = rows.map(x => x.cityName).filter((x,i,a) => x && a.indexOf(x) === i);
+    if (!rows.length) { box.innerHTML = '<div class="empty dm-empty">没有查询到酒店，换个城市/商圈试试。</div>'; return; }
+    const withPrice = rows.filter(x => x.price).length;
     const cards = rows.map((h, i) => {
-      const d = hotelDetail(h) || {};
-      const img = (d.images || [])[0];
-      const price = d.price;
-      const coverStyle = img ? "background-image:linear-gradient(120deg,rgba(63,40,45,.15),rgba(191,95,120,.15)),url('" + String(img).replace(/'/g, "%27") + "');background-size:cover;background-position:center;" : '';
-      return '<div class="dm-hotel-card" data-travel-hotel="' + i + '"><div class="dm-hotel-cover" style="' + coverStyle + '"><span class="city">' + esc(h.cityName || "CITY") + '</span><span class="glyph">' + (img ? '' : '🏨') + '</span></div><div class="dm-hotel-info"><b>' + esc(h.name || "酒店") + '</b><span>' + esc(h.displayName || h.cityName || "") + '</span>' +
-        '<div class="dm-hotel-facts">' + (price ? '<span class="dm-hotel-price">¥' + esc(price) + '<small>起</small></span><span class="dm-hotel-price-label">' + esc(d.priceLabel || "公开参考价") + '</span>' : '<button class="dm-hotel-detail-btn" data-hotel-detail="' + esc(h.id) + '">查看概述图 / 挂牌价</button>') + '</div>' +
-        '<span class="add">＋ 加入地图</span></div></div>';
+      const img = (h.images || [])[0];
+      const price = h.price;
+      const coverStyle = img ? "background-image:linear-gradient(120deg,rgba(63,40,45,.12),rgba(191,95,120,.12)),url('" + String(img).replace(/'/g, "%27") + "');background-size:cover;background-position:center;" : '';
+      const canAdd = Number(h.lat) && Number(h.lon);
+      return '<div class="dm-hotel-card" data-travel-hotel="' + i + '"><div class="dm-hotel-cover" style="' + coverStyle + '"><span class="city">' + esc(h.cityName || "CTRIP") + '</span><span class="glyph">' + (img ? '' : '🏨') + '</span></div><div class="dm-hotel-info"><b>' + esc(h.name || "酒店") + '</b><span>' + esc(h.address || h.displayName || "") + '</span>' +
+        '<div class="dm-hotel-facts">' + (price ? '<span class="dm-hotel-price">¥' + esc(price) + '<small>起</small></span><span class="dm-hotel-price-label">' + esc(h.priceLabel || "公开参考价") + '</span>' : '<span class="dm-hotel-price-label">价格未公开 / 需登录查看</span>') + '</div>' +
+        '<span class="add">' + (canAdd ? '＋ 加入地图' : '详情页已读取 · 坐标缺失') + '</span></div></div>';
     }).join("");
-    box.innerHTML = '<div class="dm-query-summary"><div><b>酒店候选</b><br><span>携程公开联想 · 高德补全坐标 · 点价签获取详情页图片</span></div><div><span>' + rows.length + ' 家 · ' + esc(cities.join(" / ")) + '</span></div></div><div class="dm-hotel-grid">' + cards + '</div>';
+    box.innerHTML = '<div class="dm-query-summary"><div><b>酒店 · BS4 批量详情</b><br><span>公开概述图 + 公开套餐价 · 本次加载 ' + rows.length + ' 家，' + withPrice + ' 家有公开价</span></div><div><span>' + esc(S.travelHotelQuery || "") + '</span></div></div><div class="dm-hotel-grid">' + cards + '</div>';
   }
   async function searchTravel() {
     if (S.travelBusy) return; S.travelBusy = true;
@@ -1012,8 +993,12 @@
       } else {
         const q = ($("#travel-hotel-q").value || "").trim();
         if (!q) { toast("请输入城市/商圈/酒店", true); return; }
-        const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"hotel", q:q}).toString());
-        S.travelResults = (j.results || []).filter(x => x.type === "Hotel" && Number(x.lat) && Number(x.lon));
+        S.travelHotelQuery = q;
+        const ci = S.transportDate || new Date().toISOString().slice(0,10);
+        const coDate = new Date(ci + "T00:00:00"); coDate.setDate(coDate.getDate() + 1);
+        const co = coDate.toISOString().slice(0,10);
+        const j = await api("/api/date-map/ctrip?" + new URLSearchParams({type:"hotel", q:q, checkin:ci, checkout:co}).toString());
+        S.travelResults = (j.results || []).filter(x => x && !x.error);
         renderHotelSearchResults();
       }
     } catch (e) { box.innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>'; }
@@ -1061,47 +1046,12 @@
     if (pick) {
       const h = S.travelResults[Number(pick.dataset.travelHotel)];
       if (!h) return;
+      if (!Number(h.lat) || !Number(h.lon)) { toast("这家酒店没有可用坐标，暂不能加入地图", true); return; }
       try {
-        await act("add_place", {name: h.name || "酒店", category: "其他", lat: Number(h.lat), lng: Number(h.lon), address: h.displayName || h.cityName || "", note: "携程公开酒店联想；坐标高德补全，价格/房态以携程为准。"});
+        await act("add_place", {name: h.name || "酒店", category: "其他", lat: Number(h.lat), lng: Number(h.lon), address: h.address || h.displayName || h.cityName || "", note: "携程公开酒店详情；价格为公开套餐参考价。"});
         toast("酒店已加入地图");
       } catch (err) { toast(err.message, true); }
     }
-  }
-  function openHotelModal() {
-    $("#hotel-modal").classList.remove("hidden");
-    $("#hotel-results").innerHTML = '<div class="empty dm-empty">输入关键词后查询携程公开酒店联想。</div>';
-    setTimeout(() => $("#hotel-query").focus(), 80);
-  }
-  async function searchHotels() {
-    const q = ($("#hotel-query").value || "").trim();
-    if (!q) { toast("先输入城市/商圈/酒店名", true); return; }
-    $("#hotel-results").innerHTML = '<div class="empty dm-empty">查询中…</div>';
-    try {
-      const j = await api("/api/date-map/hotel-suggest?" + new URLSearchParams({q:q}).toString());
-      S.hotelResults = (j.results || []).filter(x => x && !x.error);
-      renderHotelResults();
-    } catch (e) {
-      $("#hotel-results").innerHTML = '<div class="empty dm-empty">查询失败：' + esc(e.message) + '</div>';
-    }
-  }
-  function renderHotelResults() {
-    const rows = S.hotelResults.filter(x => x.type === "Hotel" && Number(x.lat) && Number(x.lon));
-    if (!rows.length) {
-      $("#hotel-results").innerHTML = '<div class="empty dm-empty">没有带坐标的酒店候选；可以改用城市/商圈关键词。</div>'; return;
-    }
-    $("#hotel-results").innerHTML = '<div class="list">' + rows.map((h, i) =>
-      '<div class="row dm-transport-result" data-hotel-pick="' + i + '"><div class="grow"><div class="t">' + esc(h.name || "酒店") + '</div><div class="s">' + esc(h.displayName || h.cityName || "") + ' · 携程评分 ' + Number(h.score || 0).toFixed(1) + '</div><div class="u">' + esc(h.cityName || "") + '</div></div></div>'
-    ).join("") + '</div>';
-  }
-  async function pickHotel(e) {
-    const el = e.target.closest("[data-hotel-pick]"); if (!el) return;
-    const hotel = S.hotelResults.filter(x => x.type === "Hotel" && Number(x.lat) && Number(x.lon))[Number(el.dataset.hotelPick)];
-    if (!hotel) return;
-    try {
-      await act("add_place", {name: hotel.name || "酒店", category: "其他", lat: Number(hotel.lat), lng: Number(hotel.lon),
-        address: hotel.displayName || hotel.cityName || "", note: "来自携程公开酒店联想；价格/房态请以携程实时页面为准。"});
-      closeModal("hotel-modal"); toast("酒店已加入地图");
-    } catch (err) { toast(err.message, true); }
   }
   async function openTransportSearch(i) {
     const leg = S.draftLegs[i]; if (!leg) return;

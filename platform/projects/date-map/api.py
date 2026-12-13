@@ -53,8 +53,11 @@ def handle(handler, method, path, parsed):
             query = str((q.get("q") or q.get("query") or [""])[0]).strip()[:80]
             if not query:
                 raise ProjectError("bad_request", "需要 q", 400)
-            rows = handler._ctrip_hotel_suggest(query, 12)
-            return handler._json(ok(kind="hotel", source="携程公开酒店联想", query=query, results=rows))
+            checkin = str((q.get("checkin") or [""])[0]).strip()[:10]
+            checkout = str((q.get("checkout") or [""])[0]).strip()[:10]
+            rows = handler._ctrip_hotel_search_bs4(query, checkin, checkout)
+            return handler._json(ok(kind="hotel", source="携程公开酒店详情（BS4 批量）", query=query,
+                                   results=rows, mode="batch"))
         raise ProjectError("bad_request", "type 只支持 train/hotel", 400)
 
     if method == "GET" and path == "/api/date-map/train-stops":
@@ -66,17 +69,6 @@ def handle(handler, method, path, parsed):
         if not train:
             raise ProjectError("bad_request", "需要 train", 400)
         return handler._json(ok(train=train, stops=handler._ctrip_train_stops(train), source="携程公开时刻表"))
-
-    if method == "GET" and path == "/api/date-map/hotel-suggest":
-        user = handler._require_user()
-        if not handler._can_access(user, "date-map"):
-            raise ProjectError("forbidden", "没有心动坐标访问权限", 403)
-        q = parse_qs(parsed.query or "")
-        query = str((q.get("q") or q.get("query") or [""])[0]).strip()[:80]
-        if not query:
-            raise ProjectError("bad_request", "需要 q", 400)
-        return handler._json(ok(query=query, source="携程公开酒店联想",
-                                results=handler._ctrip_hotel_suggest(query, 12)))
 
     if method == "GET" and path == "/api/date-map/intracity-route":
         user = handler._require_user()
