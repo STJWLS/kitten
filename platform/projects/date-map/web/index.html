@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>心动坐标 · KittenPuppy4Ever</title>
+<link rel="stylesheet" href="/static/template.css">
+<link rel="stylesheet" href="assets/leaflet/leaflet.css">
+<style>
+  :root {
+    --dm-rose: #bf5f78;
+    --dm-rose-deep: #8f3e55;
+    --dm-peach: #f3c4b8;
+    --dm-cream: #fffaf4;
+    --dm-sun: #d9a441;
+    --dm-blue: #5b7d99;
+    --dm-shadow: 0 18px 44px rgba(120, 72, 75, .11);
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  }
+  body { --accent: var(--dm-rose); }
+  .dm-page { max-width: 1240px; padding: 20px 22px 36px; gap: 15px; }
+  .dm-hero {
+    position: relative; overflow: hidden;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 22px;
+    padding: 24px 28px; border-radius: 22px; border: 1px solid #efd9d5;
+    background:
+      radial-gradient(420px 220px at 92% 12%, rgba(191,95,120,.22), transparent 70%),
+      radial-gradient(300px 180px at 6% 100%, rgba(217,164,65,.16), transparent 70%),
+      linear-gradient(125deg, #fffaf6, #fdf0eb 58%, #f9e5e5);
+    box-shadow: var(--dm-shadow);
+  }
+  .dm-hero::after {
+    content: "♡"; position: absolute; right: 22px; top: -34px; font-family: Georgia, serif;
+    font-size: 190px; color: rgba(191,95,120,.10); line-height: 1; transform: rotate(-9deg);
+    pointer-events: none;
+  }
+  .dm-kicker { font-family: var(--mono); font-size: 10.5px; letter-spacing: .22em; color: var(--dm-rose); font-weight: 700; }
+  .dm-title {
+    margin: 7px 0 8px; font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: clamp(30px, 4.2vw, 48px); letter-spacing: .08em; color: #5a3038; font-weight: 800;
+  }
+  .dm-hero p { margin: 0; max-width: 560px; font-size: 13px; line-height: 1.8; color: #866d70; }
+  .dm-hero-stats { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; position: relative; z-index: 1; }
+  .dm-stat {
+    min-width: 92px; padding: 10px 13px; border: 1px solid rgba(191,95,120,.18);
+    border-radius: 14px; background: rgba(255,255,255,.58); backdrop-filter: blur(8px);
+  }
+  .dm-stat b { display: block; font-size: 22px; color: var(--dm-rose-deep); line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .dm-stat span { font-size: 10px; color: #9f8589; letter-spacing: .08em; }
+  .dm-main { display: grid; grid-template-columns: minmax(0, 1.58fr) minmax(340px, .82fr); gap: 15px; align-items: start; }
+  .dm-map-card, .dm-side { border: 1px solid #ebddd4; border-radius: 18px; background: var(--dm-cream); box-shadow: var(--dm-shadow); overflow: hidden; }
+  .dm-map-card { position: relative; }
+  .dm-map-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid #f0e1d9; background: rgba(255,252,247,.92); }
+  .dm-map-top .spacer { flex: 1; }
+  .dm-filter { border: 1px solid #edddd5; background: #fffdfa; border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 11.5px; color: #8a7477; cursor: pointer; }
+  .dm-filter.active { color: #fff; background: var(--dm-rose); border-color: var(--dm-rose); }
+  .dm-search { border: 1px solid #edddd5; border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 12px; background: #fffdfa; width: 150px; color: #5f4a4e; }
+  .dm-search:focus { outline: none; border-color: var(--dm-peach); box-shadow: 0 0 0 3px rgba(191,95,120,.08); }
+  .dm-map-wrap { position: relative; background: #eee4d6; }
+  #map { width: 100%; height: clamp(430px, 61vh, 650px); }
+  .dm-map-hint {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 500;
+    background: rgba(90,48,56,.84); color: #fff; border-radius: 999px; padding: 7px 14px;
+    font-size: 11px; letter-spacing: .02em; pointer-events: none; box-shadow: 0 6px 18px rgba(60,30,40,.2);
+    transition: opacity .2s;
+  }
+  .dm-map-hint.hidden { opacity: 0; }
+  .dm-add-mode { cursor: crosshair !important; }
+  .dm-side { display: flex; flex-direction: column; max-height: calc(clamp(430px,61vh,650px) + 55px); }
+  .dm-side-tabs { display: flex; gap: 4px; padding: 9px 10px 0; border-bottom: 1px solid #f0e1d9; }
+  .dm-side-tab { flex: 1; border: 0; background: transparent; color: #a0878a; font: inherit; font-size: 12px; padding: 9px 4px 10px; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 650; }
+  .dm-side-tab.active { color: var(--dm-rose-deep); border-bottom-color: var(--dm-rose); }
+  .dm-side-body { min-height: 0; overflow-y: auto; padding: 11px; flex: 1; scrollbar-width: thin; }
+  .dm-side-body::-webkit-scrollbar { width: 5px; } .dm-side-body::-webkit-scrollbar-thumb { background: #e7d4ce; border-radius: 8px; }
+  .dm-place-card { position: relative; display: flex; align-items: flex-start; gap: 10px; border: 1px solid #f0e2db; border-radius: 13px; background: #fffdfa; padding: 10px 10px 9px 11px; margin-bottom: 8px; cursor: pointer; transition: .16s ease; }
+  .dm-place-card:hover { border-color: #e4c8c2; transform: translateY(-1px); box-shadow: 0 7px 18px rgba(110,62,67,.07); }
+  .dm-place-card.selected { border-color: var(--dm-rose); background: #fff7f7; }
+  .dm-place-ico { flex: none; width: 31px; height: 31px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #f8e6e5; font-size: 16px; }
+  .dm-place-main { flex: 1; min-width: 0; }
+  .dm-place-name { font-weight: 700; font-size: 13px; color: #51383d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dm-place-sub { font-size: 10.5px; color: #a18a8d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .dm-place-meta { display: flex; align-items: center; gap: 7px; margin-top: 6px; flex-wrap: wrap; }
+  .dm-tag { font-size: 10px; color: #b06b7c; background: #fbeeed; border-radius: 999px; padding: 1px 6px; }
+  .dm-own-rating { font-size: 10px; color: #a58b52; font-family: var(--mono); }
+  .dm-dp-score { flex: none; text-align: right; padding-top: 1px; }
+  .dm-dp-score b { font-size: 16px; color: #b66c35; font-variant-numeric: tabular-nums; }
+  .dm-dp-score span { display: block; font-size: 9px; color: #c09a7d; letter-spacing: .03em; }
+  .dm-card-route { position: absolute; right: 8px; bottom: 7px; border: 1px solid #f0d9d7; background: #fff; border-radius: 999px; color: #bb7b89; font-size: 10px; padding: 2px 7px; cursor: pointer; }
+  .dm-card-route:hover { background: #fff0ef; color: var(--dm-rose-deep); }
+  .dm-empty { text-align: center; padding: 28px 12px; color: #ad9699; font-size: 12px; line-height: 1.8; }
+  .dm-empty b { display: block; color: #7f5b65; font-size: 21px; margin-bottom: 7px; }
+  .dm-route-row { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #f0e2db; border-radius: 12px; background: #fffdfa; padding: 8px; margin-bottom: 7px; }
+  .dm-route-num { flex: none; width: 23px; height: 23px; border-radius: 50%; background: var(--dm-rose); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; font-family: var(--mono); }
+  .dm-route-main { flex: 1; min-width: 0; } .dm-route-name { font-size: 12.5px; font-weight: 650; color: #5d4147; }
+  .dm-route-sub { font-size: 10px; color: #aa9296; margin-top: 2px; }
+  .dm-route-btns { display: flex; gap: 3px; }
+  .dm-icon-btn { border: 0; background: #fbf3ef; color: #a4838a; border-radius: 7px; width: 22px; height: 22px; cursor: pointer; font-size: 11px; padding: 0; }
+  .dm-icon-btn:hover { background: #f7e3e1; color: #8b5360; }
+  .dm-route-total { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px dashed #ecd8d3; margin-top: 4px; padding: 9px 2px 6px; font-size: 11px; color: #9c8489; }
+  .dm-route-total b { color: var(--dm-rose-deep); font-family: var(--mono); font-size: 13px; }
+  .dm-route-save { display: flex; gap: 6px; margin-top: 7px; }
+  .dm-route-save input { flex: 1; min-width: 0; border: 1px solid #edddd5; border-radius: 9px; padding: 7px 9px; font: inherit; font-size: 11.5px; background: #fffdfa; }
+  .dm-saved-route { border: 1px solid #f0e2db; border-radius: 12px; background: #fffdfa; padding: 9px 10px; margin-top: 7px; cursor: pointer; }
+  .dm-saved-route:hover { border-color: #e6c8c4; }
+  .dm-saved-route b { font-size: 12.5px; color: #5d4147; } .dm-saved-route span { font-size: 10px; color: #a78f93; display: block; margin-top: 3px; }
+  .dm-saved-route .dm-saved-del { float: right; color: #b98b92; font-size: 10px; }
+  .dm-notice { border: 1px solid #f0e2db; border-radius: 12px; background: #fffdfa; padding: 9px 10px; margin-bottom: 7px; position: relative; }
+  .dm-notice.unread { border-left: 3px solid var(--dm-rose); background: #fff8f7; }
+  .dm-notice .t { font-size: 12px; font-weight: 650; color: #5d4147; padding-right: 22px; }
+  .dm-notice .b { font-size: 11px; color: #9a8186; line-height: 1.55; margin-top: 3px; }
+  .dm-notice .d { font-size: 9.5px; color: #b49b9e; margin-top: 4px; font-family: var(--mono); }
+  .dm-notice .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dm-rose); position: absolute; right: 9px; top: 11px; }
+  .dm-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 1px 0 8px; }
+  .dm-side-head .k { font-size: 10px; letter-spacing: .12em; color: #af9197; text-transform: uppercase; font-family: var(--mono); }
+  .dm-side-head .link { border: 0; background: transparent; color: var(--dm-rose); font: inherit; font-size: 10.5px; cursor: pointer; padding: 2px 0; }
+  .dm-toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none; z-index: 9999; background: rgba(78,43,51,.93); color: #fff; font-size: 12px; padding: 9px 16px; border-radius: 999px; box-shadow: 0 10px 30px rgba(50,20,30,.22); transition: .25s ease; }
+  .dm-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .dm-toast.bad { background: #a3474f; }
+  .dm-modal { width: min(720px, 94vw); max-height: 89vh; padding: 0; overflow: hidden; }
+  #add-modal, #detail-modal { z-index: 3000 !important; }
+  .dm-modal-box { position: relative; z-index: 3001; }
+  .dm-modal-box { display: flex; flex-direction: column; max-height: 89vh; background: var(--dm-cream); }
+  .dm-modal-head { flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 13px; border-bottom: 1px solid #f0e0da; position: relative; background: linear-gradient(120deg,#fffaf6,#fdf0ec); }
+  .dm-modal-head h2 { margin: 0; font-family: "Songti SC","STSong","SimSun",serif; font-size: 23px; letter-spacing: .05em; color: #5c343d; }
+  .dm-modal-head .sub { font-size: 11px; color: #a28a8d; margin-top: 4px; line-height: 1.6; }
+  .dm-modal-close { margin-left: auto; border: 0; background: rgba(255,255,255,.7); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; color: #a0747c; font-size: 17px; }
+  .dm-modal-close:hover { background: #fff; color: #6b3c47; }
+  .dm-modal-body { overflow-y: auto; padding: 15px 20px 20px; scrollbar-width: thin; }
+  .dm-modal-body::-webkit-scrollbar { width: 5px; } .dm-modal-body::-webkit-scrollbar-thumb { background: #e6d0cc; border-radius: 8px; }
+  .dm-dp-banner { display: flex; align-items: center; gap: 13px; padding: 12px 14px; border: 1px solid #f0ddcf; border-radius: 14px; background: linear-gradient(100deg,#fffaf1,#fdf1df); }
+  .dm-dp-big { font-size: 32px; line-height: 1; color: #b56d32; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .dm-dp-big small { font-size: 11px; font-weight: 500; color: #c49a72; margin-left: 3px; }
+  .dm-dp-info { flex: 1; min-width: 0; } .dm-dp-info b { font-size: 12.5px; color: #8e5a32; } .dm-dp-info div { font-size: 10px; color: #b29170; margin-top: 3px; }
+  .dm-dp-refresh { border: 1px solid #ebd7be; background: #fffdfa; color: #a5784b; border-radius: 999px; padding: 5px 9px; font: inherit; font-size: 10.5px; cursor: pointer; white-space: nowrap; }
+  .dm-dp-refresh:hover { background: #fff6e9; } .dm-dp-refresh.spin { opacity: .6; }
+  .dm-section-label { display: flex; align-items: center; gap: 8px; margin: 17px 0 8px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #aa8f93; font-family: var(--mono); }
+  .dm-section-label::after { content: ""; flex: 1; height: 1px; background: #efdeda; }
+  .dm-review { padding: 8px 0; border-bottom: 1px dashed #f0e2dc; } .dm-review:last-child { border-bottom: 0; }
+  .dm-review-top { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #886a71; } .dm-review-top .au { font-weight: 650; color: #73505a; } .dm-review-top .st { color: #d9a441; letter-spacing: 1px; } .dm-review-top .lk { margin-left: auto; color: #b69c9f; font-family: var(--mono); font-size: 9.5px; }
+  .dm-review-txt { font-size: 11.5px; line-height: 1.65; color: #7f666b; margin-top: 4px; }
+  .dm-our-row { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border: 1px solid #f0e2db; border-radius: 13px; background: #fffdfa; }
+  .dm-our-score { font-size: 26px; font-weight: 800; color: var(--dm-rose-deep); font-variant-numeric: tabular-nums; }
+  .dm-our-score small { font-size: 10px; color: #ab8e92; font-weight: 500; }
+  .dm-our-meta { flex: 1; } .dm-our-meta div { font-size: 10px; color: #a58c90; margin-top: 2px; }
+  .dm-stars { display: flex; gap: 2px; } .dm-star { border: 0; background: transparent; cursor: pointer; font-size: 21px; line-height: 1; padding: 0 1px; color: #dcc4c1; }
+  .dm-star.on { color: #d9a441; } .dm-star:hover { transform: scale(1.08); }
+  .dm-rating-clear { border: 0; background: transparent; color: #b58e94; font: inherit; font-size: 10px; cursor: pointer; }
+  .dm-comment-form { display: flex; gap: 7px; margin-top: 9px; }
+  .dm-comment-form input { flex: 1; min-width: 0; border: 1px solid #edddd5; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 12px; background: #fffdfa; }
+  .dm-comment-form input:focus { outline: none; border-color: var(--dm-peach); }
+  .dm-comment { border-top: 1px dashed #f0e2dc; padding: 8px 0; } .dm-comment:first-child { border-top: 0; }
+  .dm-comment-top { display: flex; gap: 7px; align-items: center; font-size: 10.5px; color: #a08388; } .dm-comment-top b { color: #6e4c57; }
+  .dm-comment-text { font-size: 12px; color: #745b60; line-height: 1.6; margin-top: 3px; }
+  .dm-detail-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 16px; padding-top: 13px; border-top: 1px solid #f0e2dc; }
+  .dm-form { display: flex; flex-direction: column; gap: 10px; }
+  .dm-field label { display: block; font-size: 10.5px; color: #a18a8e; margin-bottom: 4px; letter-spacing: .02em; }
+  .dm-field input, .dm-field select, .dm-field textarea { width: 100%; border: 1px solid #edddd5; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 12.5px; background: #fffdfa; color: #5c4148; }
+  .dm-field textarea { min-height: 86px; resize: vertical; line-height: 1.6; }
+  .dm-field input:focus, .dm-field select:focus, .dm-field textarea:focus { outline: none; border-color: var(--dm-peach); box-shadow: 0 0 0 3px rgba(191,95,120,.08); }
+  .dm-coords { font-family: var(--mono); font-size: 10px; color: #b18e95; background: #fdf3ef; border-radius: 8px; padding: 7px 9px; }
+  .dm-form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  .dm-btn-primary { border: 0; border-radius: 999px; background: var(--dm-rose); color: #fff; padding: 8px 16px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+  .dm-btn-primary:hover { filter: brightness(1.05); } .dm-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  .dm-btn-ghost { border: 1px solid #ead9d2; border-radius: 999px; background: transparent; color: #a08489; padding: 8px 15px; font: inherit; font-size: 12px; cursor: pointer; }
+  .dm-btn-ghost:hover { color: #6c4953; border-color: #dfc3c1; }
+  .dm-add-btn { border: 0; border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 11.5px; font-weight: 650; color: #fff; background: var(--dm-rose); cursor: pointer; box-shadow: 0 6px 14px rgba(191,95,120,.2); }
+  .dm-add-btn:hover { filter: brightness(1.05); } .dm-add-btn.active { background: #5f3946; }
+  .dm-map-top .dm-mini { font-size: 10px; color: #b09599; }
+  .dm-pin { background: transparent; border: 0; }
+  .dm-pin .dot { position: relative; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pin, #bf5f78); border: 2px solid #fffaf4; box-shadow: 0 4px 12px rgba(80,35,45,.28); display: flex; align-items: center; justify-content: center; }
+  .dm-pin .dot em { transform: rotate(45deg); font-style: normal; font-size: 12px; color: #fff; }
+  .dm-pin .lbl { position: absolute; left: 50%; top: 29px; transform: translateX(-50%); white-space: nowrap; font-size: 9.5px; color: #5b3a42; background: rgba(255,250,244,.92); border-radius: 4px; padding: 1px 4px; box-shadow: 0 2px 6px rgba(70,35,40,.12); }
+  .dm-pin.selected .dot { background: #8f3e55; box-shadow: 0 0 0 4px rgba(191,95,120,.18), 0 5px 14px rgba(80,35,45,.3); }
+  .leaflet-container { font-family: inherit; }
+  .leaflet-control-attribution { font-size: 9px !important; background: rgba(255,250,244,.75) !important; }
+  .dm-user-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #947a7f; }
+  @media (max-width: 980px) {
+    .dm-page { padding: 14px 12px 28px; }
+    .dm-hero { flex-direction: column; align-items: stretch; padding: 20px; }
+    .dm-hero-stats { justify-content: flex-start; }
+    .dm-main { grid-template-columns: 1fr; }
+    .dm-side { max-height: none; } .dm-side-body { max-height: 520px; }
+    #map { height: 52vh; min-height: 360px; }
+  }
+  @media (max-width: 560px) {
+    .dm-hero h1 { font-size: 32px; } .dm-hero p { font-size: 12px; }
+    .dm-search { width: 116px; } .dm-map-top { padding: 9px 10px; }
+    .dm-side-tabs { font-size: 11px; } .dm-modal-head h2 { font-size: 20px; }
+  }
+</style>
+</head>
+<body data-project="date-map">
+<main class="page dm-page">
+  <section class="section dm-hero">
+    <div>
+      <div class="dm-kicker">DATE MAP · 一起去哪里</div>
+      <div class="dm-title">心动坐标</div>
+      <p>把「去哪约会」变成一张可以一起改的地图：选点、打分、写下真实感受，再排一条属于你们的路线。</p>
+    </div>
+    <div class="dm-hero-stats" id="hero-stats">
+      <div class="dm-stat"><b>—</b><span>地点</span></div>
+      <div class="dm-stat"><b>—</b><span>我们评分</span></div>
+      <div class="dm-stat"><b>—</b><span>站内信</span></div>
+    </div>
+  </section>
+
+  <div class="dm-main">
+    <section class="dm-map-card">
+      <div class="dm-map-top" id="map-top">
+        <button class="dm-filter active" data-cat="全部">全部</button>
+        <button class="dm-filter" data-cat="街景散步">散步</button>
+        <button class="dm-filter" data-cat="咖啡小店">咖啡</button>
+        <button class="dm-filter" data-cat="看展">看展</button>
+        <button class="dm-filter" data-cat="公园绿地">公园</button>
+        <button class="dm-filter" data-cat="夜晚小吃">夜宵</button>
+        <span class="spacer"></span>
+        <span class="dm-mini">点击地图选点</span>
+        <input class="dm-search" id="place-search" placeholder="搜索地点…" autocomplete="off">
+        <button class="dm-add-btn" id="add-place-btn">＋ 添加地点</button>
+      </div>
+      <div class="dm-map-wrap">
+        <div id="map"></div>
+        <div class="dm-map-hint hidden" id="map-hint"></div>
+      </div>
+    </section>
+
+    <aside class="dm-side">
+      <div class="dm-side-tabs" id="side-tabs">
+        <button class="dm-side-tab active" data-tab="places">地点</button>
+        <button class="dm-side-tab" data-tab="routes">路线</button>
+        <button class="dm-side-tab" data-tab="notices">站内信</button>
+      </div>
+      <div class="dm-side-body" id="side-body">
+        <div id="places-panel"></div>
+        <div id="routes-panel" class="hidden"></div>
+        <div id="notices-panel" class="hidden"></div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- 添加地点 -->
+<div class="modal hidden" id="add-modal">
+  <div class="modal-box dm-modal-box">
+    <div class="dm-modal-head">
+      <div><h2>在地图上放下一个坐标</h2><div class="sub">先点地图选位置，再补上名字和一句推荐理由。</div></div>
+      <button class="dm-modal-close" data-close="add-modal">×</button>
+    </div>
+    <div class="dm-modal-body">
+      <form class="dm-form" id="add-form">
+        <div class="dm-coords" id="add-coords">未选择坐标</div>
+        <div class="dm-field"><label>地点名称</label><input name="name" maxlength="80" placeholder="例如：武康路拐角的咖啡店" required></div>
+        <div class="dm-field"><label>类别</label><select name="category" id="add-category">
+          <option value="街景散步">🌿 街景散步</option><option value="咖啡小店">☕ 咖啡小店</option><option value="看展">🖼️ 看展</option><option value="公园绿地">🧺 公园绿地</option><option value="老建筑">🏛️ 老建筑</option><option value="夜晚小吃">🍢 夜晚小吃</option><option value="甜点">🍰 甜点</option><option value="其他">📍 其他</option>
+        </select></div>
+        <div class="dm-field"><label>地址 / 怎么找到</label><input name="address" maxlength="160" placeholder="写清地铁站、门牌或导航关键词"></div>
+        <div class="dm-field"><label>推荐理由</label><textarea name="note" maxlength="500" placeholder="适合什么时候去？人多不多？有什么必点？"></textarea></div>
+        <div class="dm-form-actions"><button type="button" class="dm-btn-ghost" data-close="add-modal">取消</button><button type="submit" class="dm-btn-primary" id="add-submit">保存地点</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 地点详情 -->
+<div class="modal hidden" id="detail-modal">
+  <div class="modal-box dm-modal-box">
+    <div class="dm-modal-head" id="detail-head"></div>
+    <div class="dm-modal-body" id="detail-body"></div>
+  </div>
+</div>
+
+<!-- 单条提示 -->
+<div class="dm-toast" id="toast"></div>
+
+<script src="assets/leaflet/leaflet.js"></script>
+<script>
+(function () {
+  "use strict";
+  const PID = "date-map";
+  const CATS = ["街景散步", "咖啡小店", "看展", "公园绿地", "老建筑", "夜晚小吃", "甜点", "其他"];
+  const CAT_EMOJI = {"街景散步":"🌿","咖啡小店":"☕","看展":"🖼️","公园绿地":"🧺","老建筑":"🏛️","夜晚小吃":"🍢","甜点":"🍰","其他":"📍"};
+  const CAT_COLOR = {"街景散步":"#bf5f78","咖啡小店":"#b47a48","看展":"#6e7fa5","公园绿地":"#668f70","老建筑":"#8d6f62","夜晚小吃":"#b55258","甜点":"#c982a1","其他":"#8d7b74"};
+  const USER_META = {kitten:{emoji:"🐱",name:"kitten"}, puppy:{emoji:"🐶",name:"puppy"}, system:{emoji:"💗",name:"心动坐标"}};
+
+  const S = {rev:0, data:{places:[],routes:[]}, me:"", manifest:null, selected:null, detail:null, filter:"全部", q:"", tab:"places", addMode:false, addLatLng:null, draft:[], savedRoutes:[], notices:[], noticeUnread:0, map:null, markers:null, routeLine:null, tempMarker:null };
+  const $ = (sel) => document.querySelector(sel);
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;",'"':"&#39;"}[c]));
+  function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2800); }
+  function userMeta(u) { return USER_META[u] || {emoji:"👤", name:u || "某人"}; }
+  function userLabel(u) { const m = userMeta(u); return m.emoji + " " + m.name; }
+  function fmtTime(s) {
+    if (!s) return "刚刚";
+    const d = new Date(s); if (isNaN(d.getTime())) return String(s).slice(0, 16);
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 60) return "刚刚"; if (diff < 3600) return Math.floor(diff / 60) + " 分钟前";
+    if (diff < 86400) return Math.floor(diff / 3600) + " 小时前";
+    return (d.getMonth()+1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+  }
+  function dist(a, b) {
+    const R = 6371, rad = Math.PI / 180;
+    const dLat = (b.lat-a.lat)*rad, dLng = (b.lng-a.lng)*rad;
+    const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLng/2)**2;
+    return 2*R*Math.asin(Math.sqrt(x));
+  }
+  function routeTown() { return S.draft.map(id => placeById(id)).filter(Boolean); }
+  function placeById(id) { return (S.data.places || []).find(p => p.id === id); }
+  function stars(n) { n = Math.max(0, Math.min(5, Math.round(Number(n)||0))); return "★".repeat(n) + "☆".repeat(5-n); }
+  function avgOurRating(places) {
+    const vals = []; (places||[]).forEach(p => { if (p.ratingAvg) vals.push(Number(p.ratingAvg)); });
+    return vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : "—";
+  }
+  function catColor(cat) { return CAT_COLOR[cat] || "#8d7b74"; }
+  function catEmoji(cat) { return CAT_EMOJI[cat] || "📍"; }
+
+  async function api(url, opts) {
+    const r = await fetch(url, Object.assign({cache:"no-store", credentials:"same-origin"}, opts || {}));
+    let j; try { j = await r.json(); } catch (e) { throw new Error("服务器返回异常（HTTP " + r.status + "）"); }
+    if (!r.ok || j.ok === false) { const e = new Error((j.error && j.error.message) || ("HTTP " + r.status)); e.code = j.error && j.error.code; throw e; }
+    return j;
+  }
+  async function loadState() {
+    const j = await api("/api/p/" + PID + "/state");
+    S.rev = j.rev || 0; S.data = j.data || {}; S.manifest = j.manifest || {}; S.me = S.data.me || S.me;
+    S.savedRoutes = S.data.routes || [];
+    if (S.detail && !placeById(S.detail)) S.detail = null;
+    if (S.selected && !placeById(S.selected)) S.selected = null;
+    renderAll();
+  }
+  async function act(action, payload) {
+    const j = await api("/api/p/" + PID + "/action", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:action, payload:payload||{}, rev:S.rev})});
+    S.rev = j.rev || S.rev;
+    await loadState();
+    try { await loadNotices(); } catch (e) {}
+    return j;
+  }
+  async function loadMeAndNotices() {
+    try {
+      const s = await api("/api/session");
+      if (s.session && s.session.user) S.me = s.session.user;
+    } catch (e) {}
+    try { await loadNotices(); } catch (e) {}
+  }
+  async function loadNotices() {
+    const j = await api("/api/notifications?limit=60");
+    S.notices = (j.items || []).filter(n => n.module === "date-map");
+    S.noticeUnread = S.notices.filter(n => !n.read).length;
+    renderNotices();
+    renderStats();
+  }
+  async function markNoticesRead() {
+    try { await api("/api/notifications/read", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({module:"date-map", all:true})}); await loadNotices(); toast("站内信已标记为已读"); } catch (e) { toast(e.message, true); }
+  }
+
+  // ---------- map ----------
+  function initMap() {
+    if (S.map) return;
+    S.map = L.map("map", {zoomControl:false, attributionControl:true, preferCanvas:false}).setView([31.225, 121.465], 12);
+    L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", {
+      subdomains: "1234", maxZoom: 19, attribution: "© 高德地图"
+    }).addTo(S.map);
+    L.control.zoom({position:"bottomright"}).addTo(S.map);
+    S.markers = L.layerGroup().addTo(S.map);
+    S.map.on("click", onMapClick);
+    setTimeout(() => S.map.invalidateSize(), 80);
+  }
+  function onMapClick(e) {
+    if (!S.addMode) return;
+    S.addLatLng = e.latlng;
+    S.addMode = false;
+    $("#add-place-btn").classList.remove("active");
+    $("#map").classList.remove("dm-add-mode");
+    $("#map-hint").classList.add("hidden");
+    if (S.tempMarker) S.tempMarker.remove();
+    S.tempMarker = L.circleMarker(e.latlng, {radius:8, color:"#bf5f78", weight:2, fillColor:"#f5c6c3", fillOpacity:.8}).addTo(S.map);
+    openAddModal(e.latlng);
+  }
+  function setAddMode(on) {
+    S.addMode = on;
+    $("#add-place-btn").classList.toggle("active", on);
+    $("#map").classList.toggle("dm-add-mode", on);
+    $("#map-hint").classList.toggle("hidden", !on);
+    $("#map-hint").textContent = on ? "在地图上点一下，放下你们的约会坐标" : "";
+    if (on) toast("点击地图选择地点位置");
+  }
+  function renderMap() {
+    if (!S.map) return;
+    S.markers.clearLayers();
+    const places = filteredPlaces();
+    places.forEach((p, i) => {
+      const icon = L.divIcon({
+        className: "dm-pin" + (S.selected === p.id ? " selected" : ""),
+        html: '<div class="dot" style="--pin:' + catColor(p.category) + '"><em>' + catEmoji(p.category) + '</em></div><div class="lbl">' + esc(p.name) + '</div>',
+        iconSize: [28, 28], iconAnchor: [14, 28], popupAnchor: [0, -28]
+      });
+      const m = L.marker([p.lat, p.lng], {icon:icon, riseOnHover:true}).addTo(S.markers);
+      m.bindTooltip(p.name, {direction:"top", offset:[0,-26], opacity:.92});
+      m.on("click", () => { S.selected = p.id; S.detail = p.id; renderAll(); openDetail(); });
+    });
+    drawDraftRoute();
+  }
+  function drawDraftRoute() {
+    if (!S.map) return;
+    if (S.routeLine) { S.routeLine.remove(); S.routeLine = null; }
+    const pts = routeTown().map(p => [p.lat, p.lng]);
+    if (pts.length < 2) return;
+    S.routeLine = L.polyline(pts, {color:"#bf5f78", weight:3, opacity:.75, dashArray:"7 7", lineJoin:"round"}).addTo(S.map);
+    pts.forEach((pt, i) => L.circleMarker(pt, {radius:3, color:"#fff", weight:1, fillColor:"#bf5f78", fillOpacity:1}).addTo(S.map));
+  }
+
+  // ---------- render ----------
+  function filteredPlaces() {
+    const q = S.q.trim().toLowerCase();
+    return (S.data.places || []).filter(p => {
+      if (S.filter !== "全部" && p.category !== S.filter) return false;
+      if (!q) return true;
+      return (p.name + " " + p.address + " " + p.category + " " + (p.note||"")).toLowerCase().includes(q);
+    });
+  }
+  function renderStats() {
+    const places = S.data.places || [];
+    const unread = S.noticeUnread || 0;
+    $("#hero-stats").innerHTML = '<div class="dm-stat"><b>' + places.length + '</b><span>地点</span></div>' +
+      '<div class="dm-stat"><b>' + avgOurRating(places) + '</b><span>我们评分</span></div>' +
+      '<div class="dm-stat"><b>' + unread + '</b><span>未读站内信</span></div>';
+  }
+  function renderPlaces() {
+    const places = filteredPlaces();
+    const el = $("#places-panel");
+    const head = '<div class="dm-side-head"><span class="k">' + (S.filter === "全部" ? "全部地点" : esc(S.filter)) + ' · ' + places.length + '</span><span class="dm-user-chip">' + (S.me ? userLabel(S.me) : "正在识别身份…") + '</span></div>';
+    if (!places.length) { el.innerHTML = head + '<div class="dm-empty"><b>♡</b>还没有符合条件的地点<br>点地图放一个你们的私藏坐标吧</div>'; return; }
+    el.innerHTML = head + places.map((p, i) => {
+      const ours = p.ratingCount ? p.ratingAvg + " <span style=\"color:#bca6a4;font-size:9px\">(" + p.ratingCount + ")</span>" : '<span style="color:#c7b3b2;font-size:9px">待打分</span>';
+      return '<article class="dm-place-card' + (S.selected===p.id?' selected':'') + '" data-place="' + esc(p.id) + '">' +
+        '<div class="dm-place-ico" style="background:' + catColor(p.category) + '18">' + catEmoji(p.category) + '</div>' +
+        '<div class="dm-place-main"><div class="dm-place-name">' + esc(p.name) + '</div><div class="dm-place-sub">' + esc(p.address || p.note || "还没有补充位置说明") + '</div>' +
+        '<div class="dm-place-meta"><span class="dm-tag">' + esc(p.category) + '</span><span class="dm-own-rating">我们 ' + ours + '</span></div></div>' +
+        '<div class="dm-dp-score"><b>' + (p.dianping && p.dianping.rating != null ? Number(p.dianping.rating).toFixed(1) : "—") + '</b><span>大众点评</span></div>' +
+        '<button class="dm-card-route" data-add-route="' + esc(p.id) + '">＋路线</button></article>';
+    }).join("");
+  }
+  function renderRoutes() {
+    const el = $("#routes-panel");
+    const stops = routeTown();
+    let total = 0; for (let i=1;i<stops.length;i++) total += dist(stops[i-1], stops[i]);
+    const draftHtml = stops.length ? stops.map((p, i) => '<div class="dm-route-row"><div class="dm-route-num">' + (i+1) + '</div><div class="dm-route-main"><div class="dm-route-name">' + esc(p.name) + '</div><div class="dm-route-sub">' + esc(p.category) + ' · 大众点评 ' + Number(p.dianping.rating||0).toFixed(1) + '</div></div><div class="dm-route-btns"><button class="dm-icon-btn" data-route-up="' + i + '" title="上移">↑</button><button class="dm-icon-btn" data-route-down="' + i + '" title="下移">↓</button><button class="dm-icon-btn" data-route-del="' + i + '" title="移除">×</button></div></div>').join("") : '<div class="dm-empty"><b>🗺</b>还没有安排路线<br>从地点卡片点「＋路线」，手动排一条吧</div>';
+    const totalHtml = stops.length ? '<div class="dm-route-total">步行约 <b>' + (total*1.18).toFixed(1) + ' km</b><span>·</span><span>约 ' + Math.max(1, Math.round(total*1.18/4.8*60)) + ' 分钟 · 按步行距离粗算</span></div><div class="dm-route-save"><input id="route-name" maxlength="60" placeholder="给这条路线起个名字" value="' + esc(S.draftName || "") + '"><button class="dm-btn-primary" id="save-route">保存路线</button></div>' : "";
+    const savedHtml = S.savedRoutes.length ? S.savedRoutes.map(r => '<div class="dm-saved-route" data-load-route="' + esc(r.id) + '"><span class="dm-saved-del" data-del-route="' + esc(r.id) + '">删除</span><b>' + esc(r.name) + '</b><span>' + (r.placeIds||[]).map(id => { const p=placeById(id); return p?p.name:"?"; }).join(" → ") + ' · ' + fmtTime(r.updatedAt) + '</span></div>').join("") : '<div class="dm-empty" style="padding:18px 8px">还没有保存过路线</div>';
+    el.innerHTML = '<div class="dm-side-head"><span class="k">手动路线 · ' + stops.length + ' 站</span><button class="link" id="clear-route">清空</button></div>' + draftHtml + totalHtml +
+      '<div class="dm-section-label">已保存</div>' + savedHtml + (stops.length ? '<button class="dm-btn-ghost" id="load-default" style="margin-top:9px;width:100%">＋ 从地点列表继续加站</button>' : "");
+  }
+  function renderNotices() {
+    if (S.tab !== "notices") return;
+    const el = $("#notices-panel");
+    const head = '<div class="dm-side-head"><span class="k">站内信 · ' + S.noticeUnread + ' 未读</span><button class="link" id="read-notices">全部已读</button></div>';
+    if (!S.notices.length) { el.innerHTML = head + '<div class="dm-empty"><b>✉️</b>还没有站内信<br>当有人给地点打分或评论时，参与过的人都会收到通知</div>'; return; }
+    el.innerHTML = head + S.notices.map(n => '<div class="dm-notice ' + (n.read?'':'unread') + '"><div class="t">' + esc(n.title || "心动坐标") + '</div><div class="b">' + esc(n.body || "") + '</div><div class="d">' + fmtTime(n.created) + (n.actor ? ' · ' + esc(userLabel(n.actor)) : '') + '</div>' + (n.read?'':'<span class="dot"></span>') + '</div>').join("");
+  }
+  function renderAll() {
+    renderStats(); renderPlaces(); renderRoutes(); renderNotices(); renderMap(); renderDetailIfOpen();
+  }
+
+  // ---------- detail ----------
+  function openDetail() {
+    const p = placeById(S.detail); if (!p) return;
+    const dp = p.dianping || {};
+    const ours = p.ratingCount ? p.ratingAvg : "—";
+    const head = '<div><h2>' + catEmoji(p.category) + ' ' + esc(p.name) + '</h2><div class="sub">' + esc(p.address || "位置由大家补充") + ' · ' + esc(p.category) + ' · 由 ' + userLabel(p.createdBy) + ' 添加</div></div><button class="dm-modal-close" data-close="detail-modal">×</button>';
+    $("#detail-head").innerHTML = head;
+    const reviews = (dp.reviews || []).slice(0,3).map(r => '<div class="dm-review"><div class="dm-review-top"><span class="au">' + esc(r.author) + '</span><span class="st">' + stars(r.rating) + '</span><span class="lk">♡ ' + (r.likes||0) + '</span></div><div class="dm-review-txt">' + esc(r.text) + '</div></div>').join("") || '<div class="dm-empty" style="padding:10px 0">暂无热门评论，刷新一下试试</div>';
+    const comments = (p.comments || []).slice().reverse().map(c => '<div class="dm-comment"><div class="dm-comment-top"><b>' + esc(userLabel(c.user)) + '</b><span>' + fmtTime(c.at) + '</span></div><div class="dm-comment-text">' + esc(c.text) + '</div></div>').join("") || '<div class="dm-empty" style="padding:10px 0">还没有人写评论，做第一个吧</div>';
+    const starHtml = [1,2,3,4,5].map(i => '<button class="dm-star ' + (Number(p.myRating)>=i?'on':'') + '" data-star="' + i + '" title="' + i + ' 分">★</button>').join("");
+    const canDelete = p.createdBy === S.me;
+    $("#detail-body").innerHTML =
+      '<div class="dm-dp-banner"><div class="dm-dp-big">' + Number(dp.rating||0).toFixed(1) + '<small>/5</small></div><div class="dm-dp-info"><b>大众点评评分 · ' + Number(dp.reviewCount||0).toLocaleString() + ' 条评价</b><div>热门评论快照 · ' + fmtTime(dp.fetchedAt) + '</div></div><button class="dm-dp-refresh" id="refresh-dp">↻ 刷新点评</button></div>' +
+      '<div class="dm-section-label">大众点评热门评论</div>' + reviews +
+      '<div class="dm-section-label">我们的评分</div>' +
+      '<div class="dm-our-row"><div><div class="dm-our-score">' + ours + '<small> /5</small></div><div class="dm-our-meta"><div>' + (p.ratingCount ? p.ratingCount + ' 人打过分' : '还没有人打分') + ' · ' + (p.participantCount||1) + ' 人参与过这个点</div></div></div><div style="margin-left:auto;text-align:right"><div class="dm-stars">' + starHtml + '</div><button class="dm-rating-clear" data-star="0">给 0 分</button></div></div>' +
+      '<div class="dm-section-label">我们的评论 · ' + (p.commentCount||0) + '</div>' + comments +
+      '<div class="dm-comment-form"><input id="comment-input" maxlength="400" placeholder="写下你们的真实体验…"><button class="dm-btn-primary" id="send-comment">发送</button></div>' +
+      '<div class="dm-detail-actions"><button class="dm-btn-primary" id="detail-add-route">＋ 加入路线</button>' + (canDelete ? '<button class="dm-btn-ghost" id="delete-place">删除这个地点</button>' : '') + '</div>';
+    $("#detail-modal").classList.remove("hidden");
+  }
+  function renderDetailIfOpen() {
+    if (!$("#detail-modal").classList.contains("hidden")) openDetail();
+  }
+  function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.add("hidden"); }
+  function openAddModal(latlng) {
+    S.addLatLng = latlng;
+    $("#add-coords").textContent = "已选坐标  " + Number(latlng.lat).toFixed(5) + ", " + Number(latlng.lng).toFixed(5);
+    $("#add-modal").classList.remove("hidden");
+    setTimeout(() => $("#add-form input[name=name]").focus(), 80);
+  }
+
+  // ---------- events ----------
+  function bind() {
+    $("#add-place-btn").addEventListener("click", () => setAddMode(!S.addMode));
+    $("#map-top").addEventListener("click", e => {
+      const b = e.target.closest(".dm-filter"); if (!b) return;
+      S.filter = b.dataset.cat; document.querySelectorAll(".dm-filter").forEach(x => x.classList.toggle("active", x === b)); renderAll();
+    });
+    $("#place-search").addEventListener("input", e => { S.q = e.target.value; renderPlaces(); renderMap(); });
+    $("#side-tabs").addEventListener("click", e => {
+      const b = e.target.closest(".dm-side-tab"); if (!b) return;
+      S.tab = b.dataset.tab; document.querySelectorAll(".dm-side-tab").forEach(x => x.classList.toggle("active", x === b));
+      $("#places-panel").classList.toggle("hidden", S.tab !== "places");
+      $("#routes-panel").classList.toggle("hidden", S.tab !== "routes");
+      $("#notices-panel").classList.toggle("hidden", S.tab !== "notices");
+      if (S.tab === "routes") renderRoutes(); if (S.tab === "notices") { renderNotices(); loadNotices().catch(()=>{}); }
+    });
+    $("#places-panel").addEventListener("click", e => {
+      const add = e.target.closest("[data-add-route]"); if (add) { e.stopPropagation(); addToDraft(add.dataset.addRoute); return; }
+      const card = e.target.closest("[data-place]"); if (card) { S.selected = card.dataset.place; S.detail = S.selected; renderAll(); openDetail(); }
+    });
+    $("#routes-panel").addEventListener("click", e => {
+      const up = e.target.closest("[data-route-up]"); const down = e.target.closest("[data-route-down]"); const del = e.target.closest("[data-route-del]");
+      if (up) { const i = Number(up.dataset.routeUp); if (i>0) { [S.draft[i-1],S.draft[i]]=[S.draft[i],S.draft[i-1]]; renderRoutes(); drawDraftRoute(); } return; }
+      if (down) { const i = Number(down.dataset.routeDown); if (i<S.draft.length-1) { [S.draft[i+1],S.draft[i]]=[S.draft[i],S.draft[i+1]]; renderRoutes(); drawDraftRoute(); } return; }
+      if (del) { S.draft.splice(Number(del.dataset.routeDel),1); renderRoutes(); drawDraftRoute(); return; }
+      if (e.target.closest("#clear-route")) { S.draft = []; renderRoutes(); drawDraftRoute(); toast("路线已清空"); return; }
+      if (e.target.closest("#load-default")) { S.tab = "places"; document.querySelectorAll(".dm-side-tab").forEach(x=>x.classList.toggle("active", x.dataset.tab==="places")); $("#places-panel").classList.remove("hidden"); $("#routes-panel").classList.add("hidden"); $("#notices-panel").classList.add("hidden"); return; }
+      if (e.target.closest("#save-route")) { const name = ($("#route-name") && $("#route-name").value || "").trim() || "我的约会路线"; saveRoute(name); return; }
+      const rd = e.target.closest("[data-del-route]"); if (rd) { e.stopPropagation(); deleteRoute(rd.dataset.delRoute); return; }
+      const load = e.target.closest("[data-load-route]"); if (load) { const r = S.savedRoutes.find(x=>x.id===load.dataset.loadRoute); if (r) { S.draft = (r.placeIds||[]).filter(id=>placeById(id)); S.draftName = r.name; renderRoutes(); drawDraftRoute(); toast("已载入路线：" + r.name); } return; }
+    });
+    $("#notices-panel").addEventListener("click", e => { if (e.target.closest("#read-notices")) markNoticesRead(); });
+    $("#add-form").addEventListener("submit", submitPlace);
+    $("#detail-modal").addEventListener("click", onDetailClick);
+    document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.close)));
+    document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.add("hidden"); }));
+    window.addEventListener("resize", () => { if (S.map) S.map.invalidateSize(); });
+  }
+  async function submitPlace(e) {
+    e.preventDefault();
+    if (!S.addLatLng) { toast("请先在地图上选择坐标", true); return; }
+    const fd = new FormData(e.target); const payload = {name:fd.get("name"), category:fd.get("category"), address:fd.get("address"), note:fd.get("note"), lat:S.addLatLng.lat, lng:S.addLatLng.lng};
+    if (!String(payload.name||"").trim()) { toast("请填写地点名称", true); return; }
+    const btn = $("#add-submit"); btn.disabled = true; btn.textContent = "保存中…";
+    try { await act("add_place", payload); closeModal("add-modal"); e.target.reset(); if (S.tempMarker) { S.tempMarker.remove(); S.tempMarker = null; } toast("地点已放上地图"); S.tab="places"; switchTab("places"); }
+    catch (err) { toast(err.message, true); }
+    finally { btn.disabled = false; btn.textContent = "保存地点"; }
+  }
+  function switchTab(tab) {
+    S.tab = tab; document.querySelectorAll(".dm-side-tab").forEach(x=>x.classList.toggle("active", x.dataset.tab===tab));
+    $("#places-panel").classList.toggle("hidden", tab!=="places"); $("#routes-panel").classList.toggle("hidden", tab!=="routes"); $("#notices-panel").classList.toggle("hidden", tab!=="notices");
+    if (tab==="routes") renderRoutes(); if (tab==="notices") renderNotices();
+  }
+  function addToDraft(id) {
+    if (!placeById(id)) return;
+    if (S.draft.includes(id)) { toast("这个地点已经在路线里了"); return; }
+    S.draft.push(id); switchTab("routes"); renderRoutes(); drawDraftRoute(); toast("已加入路线 · " + routeTown().length + " 站");
+  }
+  async function saveRoute(name) {
+    if (!S.draft.length) return;
+    try { await act("save_route", {name:name, placeIds:S.draft}); toast("路线已保存"); renderRoutes(); }
+    catch (e) { toast(e.message, true); }
+  }
+  async function deleteRoute(id) {
+    try { await act("delete_route", {id:id}); toast("路线已删除"); }
+    catch (e) { toast(e.message, true); }
+  }
+  async function onDetailClick(e) {
+    const close = e.target.closest("[data-close]"); if (close) return closeModal(close.dataset.close);
+    const star = e.target.closest("[data-star]");
+    if (star && S.detail) { const v = Number(star.dataset.star); try { await act("rate", {placeId:S.detail, rating:v}); toast(v ? "已打 " + v + " 分" : "已给 0 分"); } catch (err) { toast(err.message, true); } return; }
+    if (e.target.closest("#refresh-dp") && S.detail) {
+      const btn = e.target.closest("#refresh-dp"); btn.classList.add("spin"); btn.textContent = "刷新中…";
+      try { await act("refresh_dianping", {placeId:S.detail}); toast("大众点评快照已刷新"); } catch (err) { toast(err.message, true); }
+      finally { btn.classList.remove("spin"); }
+      return;
+    }
+    if (e.target.closest("#send-comment") && S.detail) { const input = $("#comment-input"); const text = (input.value||"").trim(); if (!text) { toast("先写点什么吧", true); return; } try { await act("comment", {placeId:S.detail, text:text}); toast("评论已发布"); } catch (err) { toast(err.message, true); } return; }
+    if (e.target.closest("#detail-add-route") && S.detail) { addToDraft(S.detail); closeModal("detail-modal"); return; }
+    if (e.target.closest("#delete-place") && S.detail) {
+      if (!confirm("删除这个地点？路线里的这一站也会被移除。")) return;
+      try { const id=S.detail; await act("delete_place", {placeId:id}); S.detail=null; S.selected=null; closeModal("detail-modal"); toast("地点已删除"); } catch (err) { toast(err.message, true); }
+    }
+  }
+
+  async function init() {
+    // 类别选项已静态写入，避免 iframe 首屏/缓存导致空 select。
+    initMap(); bind(); await loadMeAndNotices(); await loadState();
+    // 默认选中第一个地点，地图聚焦
+    if (!S.selected && S.data.places && S.data.places.length) S.selected = S.data.places[0].id;
+    renderAll();
+    setTimeout(() => { if (S.map && S.data.places.length) S.map.fitBounds(S.data.places.map(p=>[p.lat,p.lng]), {padding:[34,34], maxZoom:13}); }, 150);
+  }
+  init().catch(e => toast(e.message || "页面加载失败", true));
+})();
+</script>
+</body>
+</html>
